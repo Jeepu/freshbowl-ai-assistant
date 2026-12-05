@@ -1,0 +1,17 @@
+# Environment secrets & local keys (NEVER commit API keys to GitHub)
+.env
+.env.*
+*.secret
+*.pem
+
+# Python & OS caches
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.DS_Store
+*.log
+
+# Vercel CLI local state
+.vercel

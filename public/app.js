@@ -1,0 +1,2071 @@
+/* 青禾轻食 FreshBowl v0.3 — 2-Round Branching SSE + Apple Vibrancy Workbench */
+
+const ICONS = {
+  sparkles: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.1L19 10l-5.2 1.9L12 17l-1.8-5.1L5 10l5.2-1.9L12 3z"/><path d="M19 3v4M21 5h-4M5 17v4M7 19H3"/></svg>`,
+  pin: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>`,
+  leaf: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>`,
+  chart: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16l4-4 4 4 5-6"/></svg>`,
+  megaphone: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>`,
+  plug: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>`,
+  sliders: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg>`,
+  sun: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`,
+  moon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`,
+  plus: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`,
+  send: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg>`,
+  terminal: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>`,
+  close: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>`,
+  chevronDown: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`,
+  check: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+  branch: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>`,
+  star: `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
+};
+
+const state = {
+  theme: localStorage.getItem("fb_theme") || "light",
+  snapshot: null,
+  activeView: "assistant",
+  history: [],
+  clarificationCount: 0,
+  lastUserPrompt: "",
+  lastResponse: null,
+  lastEvaluatedVersion: null,
+  revealedWidgets: [],
+  drawerOpen: false,
+  drawerTab: "sandbox",
+  selectedEngineMode: "local",
+  clientLlmMode: "local",
+  clientApiKey: "",
+  reviewFilter: "all",
+  aiLinkedViews: new Set(),
+  isSending: false,
+};
+
+function buildClientState() {
+  if (!state.snapshot) return null;
+  return {
+    scenario_id: state.snapshot.scenario_id,
+    data_version: state.snapshot.data_version,
+    faults: state.snapshot.faults,
+    todos: state.snapshot.todos,
+    executed_actions: state.snapshot.executed_actions,
+    data: state.snapshot.data,
+  };
+}
+
+function buildLlmOverride() {
+  return {
+    mode: state.clientLlmMode || "local",
+    api_key: state.clientApiKey || "",
+  };
+}
+
+// --- Helpers ---
+async function apiGet(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+async function apiPost(url, body) {
+  const payload = { ...(body || {}), llm_override: buildLlmOverride() };
+  if (url !== "/api/reset") {
+    const cs = buildClientState();
+    if (cs) payload.client_state = cs;
+  }
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function pctDiff(curr, prev) {
+  if (curr == null || prev == null || prev === 0) return null;
+  return Number((((curr - prev) / prev) * 100).toFixed(1));
+}
+
+function ppDiff(curr, prev) {
+  if (curr == null || prev == null) return null;
+  return Number((curr - prev).toFixed(1));
+}
+
+function showToast(msg) {
+  const toast = document.getElementById("hud-toast");
+  toast.textContent = msg;
+  toast.classList.remove("hidden");
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => toast.classList.add("hidden"), 2600);
+}
+
+function renderMarkdown(md) {
+  const lines = escapeHtml(md).split("\n");
+  let html = "";
+  let inList = false;
+  const formatInline = (text) =>
+    text
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/`(.+?)`/g, "<code>$1</code>");
+
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) {
+      if (inList) { html += "</ul>"; inList = false; }
+      continue;
+    }
+    if (line.startsWith("### ")) {
+      if (inList) { html += "</ul>"; inList = false; }
+      html += `<h3>${formatInline(line.slice(4))}</h3>`;
+    } else if (line.startsWith("- ")) {
+      if (!inList) { html += "<ul>"; inList = true; }
+      html += `<li>${formatInline(line.slice(2))}</li>`;
+    } else {
+      if (inList) { html += "</ul>"; inList = false; }
+      html += `<p>${formatInline(line)}</p>`;
+    }
+  }
+  if (inList) html += "</ul>";
+  return html;
+}
+
+// --- Theme & SVG Injection ---
+function applyTheme(theme) {
+  state.theme = theme;
+  localStorage.setItem("fb_theme", theme);
+  document.documentElement.setAttribute("data-theme", theme);
+  document.getElementById("theme-icon-slot").innerHTML = theme === "light" ? ICONS.sun : ICONS.moon;
+  document.getElementById("theme-label").textContent = theme === "light" ? "浅色" : "深色";
+}
+
+function injectStaticIcons() {
+  document.getElementById("brand-icon-slot").innerHTML = ICONS.leaf;
+  document.getElementById("new-chat-icon").innerHTML = ICONS.plus;
+  document.getElementById("demo-icon-slot").innerHTML = ICONS.sliders;
+  document.getElementById("send-icon-slot").innerHTML = ICONS.send;
+  document.getElementById("close-drawer-icon").innerHTML = ICONS.close;
+  document.querySelectorAll("[data-svg]").forEach((el) => {
+    el.innerHTML = ICONS[el.dataset.svg] || "";
+  });
+  document.querySelectorAll("[data-svg-inline]").forEach((el) => {
+    el.innerHTML = ICONS[el.dataset.svgInline] || "";
+  });
+}
+
+// --- State Sync ---
+async function loadState() {
+  state.snapshot = await apiGet("/api/state");
+  syncChromeUI();
+  renderCurrentView();
+  checkStaleBanner();
+}
+
+function syncChromeUI() {
+  const snap = state.snapshot;
+  if (!snap) return;
+
+  const abnCount = snap.data.ingredients.filter((i) => i.status !== "normal").length;
+  const ingBadge = document.getElementById("badge-ingredients");
+  ingBadge.textContent = abnCount;
+  ingBadge.classList.toggle("hidden", abnCount === 0);
+
+  const todoCount = (snap.todos || []).length;
+  const todoBadge = document.getElementById("badge-todos");
+  todoBadge.textContent = todoCount;
+  todoBadge.classList.toggle("hidden", todoCount === 0);
+
+  const topTodoPill = document.getElementById("topbar-todo-pill");
+  const topLivePill = document.getElementById("topbar-live-pill");
+  if (todoCount > 0) {
+    document.getElementById("topbar-todo-text").textContent = `${todoCount} 项经营改善追踪中`;
+    topTodoPill.classList.remove("hidden");
+    topLivePill.classList.add("hidden");
+  } else {
+    topTodoPill.classList.add("hidden");
+    topLivePill.classList.remove("hidden");
+  }
+
+  const homeDock = document.getElementById("home-todo-dock");
+  if (todoCount > 0) {
+    homeDock.innerHTML = snap.todos
+      .slice(0, 3)
+      .map(
+        (t) => `<button class="home-todo-chip" data-goto-todo="${escapeHtml(t.id)}">${ICONS.pin}<span>追踪中：${escapeHtml(t.title)}</span></button>`
+      )
+      .join("");
+    homeDock.classList.remove("hidden");
+    homeDock.querySelectorAll("[data-goto-todo]").forEach((b) =>
+      b.addEventListener("click", () => switchView("todos"))
+    );
+  } else {
+    homeDock.classList.add("hidden");
+  }
+
+  const f = snap.data.funnel;
+  const revPct = pctDiff(f.revenue, f.prev_revenue);
+  const heroAlert = document.getElementById("hero-alert-text");
+  if (revPct <= -10) {
+    heroAlert.textContent = `近7天营收波动 ${revPct}% · 检测到异常信号，点击发起排查`;
+  } else {
+    heroAlert.textContent = `门店经营总体平稳（${revPct >= 0 ? "+" : ""}${revPct}%）· 点击发起今日体检`;
+  }
+
+  const llm = snap.llm_status || { mode: "local", has_api_key: false };
+  state.selectedEngineMode = llm.mode;
+  const led = document.getElementById("engine-led");
+  const shortLbl = document.getElementById("engine-short-label");
+  if (llm.mode === "deepseek" && llm.has_api_key) {
+    led.className = "engine-dot deepseek";
+    shortLbl.textContent = "DeepSeek API";
+  } else {
+    led.className = "engine-dot local";
+    shortLbl.textContent = "本地动态引擎";
+  }
+
+  syncSidebarAiLinks();
+}
+
+function syncSidebarAiLinks() {
+  document.querySelectorAll(".rail-item[data-view]").forEach((btn) => {
+    const view = btn.dataset.view;
+    const isLinked = state.aiLinkedViews.has(view);
+    btn.classList.toggle("ai-linked", isLinked);
+    const tag = btn.querySelector(`[data-ai-tag="${view}"]`);
+    if (tag) tag.classList.toggle("hidden", !isLinked);
+  });
+}
+
+function updateAiLinkedViews(widgets, res) {
+  const views = new Set();
+  const mapWidgetToView = (w) => {
+    if (w === "ingredients") return "ingredients";
+    if (w === "marketing") return "marketing";
+    if (w === "funnel" || w === "reviews") return "funnel_reviews";
+    return null;
+  };
+  for (const w of widgets || []) {
+    const v = mapWidgetToView(w);
+    if (v) views.add(v);
+  }
+  for (const rp of res?.ui_directives?.reveal_prompts || []) {
+    if (rp.tone === "alert") {
+      const v = mapWidgetToView(rp.widget);
+      if (v) views.add(v);
+    }
+  }
+  state.aiLinkedViews = views;
+  syncSidebarAiLinks();
+}
+
+function checkStaleBanner() {
+  const banner = document.getElementById("stale-data-banner");
+  if (!state.lastResponse || state.lastEvaluatedVersion === null || !state.snapshot) {
+    banner.classList.add("hidden");
+    return;
+  }
+  const stale = state.snapshot.data_version !== state.lastEvaluatedVersion && state.lastUserPrompt;
+  banner.classList.toggle("hidden", !stale);
+}
+
+// --- View Navigation ---
+function switchView(viewName) {
+  state.activeView = viewName;
+  document.querySelectorAll(".rail-item[data-view]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.view === viewName);
+  });
+  document.querySelectorAll(".stage-view").forEach((sec) => {
+    sec.classList.toggle("active", sec.id === `view-${viewName}`);
+  });
+  renderCurrentView();
+  if (viewName === "assistant") checkStaleBanner();
+}
+
+function renderCurrentView() {
+  if (!state.snapshot) return;
+  if (state.activeView === "todos") renderTodosView();
+  if (state.activeView === "ingredients") renderIngredientsPage();
+  if (state.activeView === "funnel_reviews") renderFunnelReviewsPage();
+  if (state.activeView === "marketing") renderMarketingPage();
+  if (state.activeView === "mcp") renderMcpPage();
+  if (state.drawerOpen) renderDrawerBody();
+}
+
+// --- Chat & Real SSE Streaming Choreography ---
+function setAssistantMode(mode) {
+  const shell = document.getElementById("assistant-shell");
+  shell.classList.toggle("mode-focus", mode === "focus");
+  shell.classList.toggle("mode-split", mode === "split");
+}
+
+function appendUserBubble(text) {
+  const container = document.getElementById("chat-messages");
+  const row = document.createElement("div");
+  row.className = "msg-row user";
+  row.innerHTML = `<div class="msg-bubble">${escapeHtml(text)}</div>`;
+  container.appendChild(row);
+  container.scrollTop = container.scrollHeight;
+}
+
+function createStreamingAssistantCard() {
+  const container = document.getElementById("chat-messages");
+  const row = document.createElement("div");
+  row.className = "msg-row assistant";
+  row.innerHTML = `
+    <div class="msg-card">
+      <div class="thinking-accordion is-streaming">
+        <button type="button" class="thinking-toggle">
+          <span class="thinking-toggle-left">
+            <span class="thinking-spinner"></span>
+            <span class="thinking-summary-text">正在校验意图与调度首轮数据…</span>
+          </span>
+          <span class="thinking-chevron">${ICONS.chevronDown}</span>
+        </button>
+        <div class="thinking-body">
+          <div class="node-strip"></div>
+          <div class="trace-steps-list"></div>
+          <div class="branch-slot"></div>
+        </div>
+      </div>
+      <div class="md-body"></div>
+      <div class="dynamic-extras"></div>
+    </div>
+  `;
+
+  const acc = row.querySelector(".thinking-accordion");
+  row.querySelector(".thinking-toggle").addEventListener("click", () => {
+    acc.classList.toggle("is-collapsed");
+  });
+
+  container.appendChild(row);
+  container.scrollTop = container.scrollHeight;
+  return row;
+}
+
+function renderNodeStrip(stripEl, nodesMap) {
+  const ids = [1, 2, 3, 4, 5].filter((id) => nodesMap[id]);
+  stripEl.innerHTML = ids
+    .map((id) => {
+      const n = nodesMap[id];
+      return `<span class="node-pill ${escapeHtml(n.status)}" title="${escapeHtml((n.owner || "") + " · " + (n.detail || ""))}">${n.id}.${escapeHtml(n.name)}</span>`;
+    })
+    .join("");
+}
+
+async function consumeSseStream(url, body, onEvent) {
+  const payload = { ...(body || {}), llm_override: buildLlmOverride() };
+  const cs = buildClientState();
+  if (cs) payload.client_state = cs;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(await res.text());
+  if (!res.body) throw new Error("浏览器不支持流式响应");
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    buffer = buffer.replace(/\r\n/g, "\n");
+
+    let sepIndex;
+    while ((sepIndex = buffer.indexOf("\n\n")) !== -1) {
+      const rawBlock = buffer.slice(0, sepIndex);
+      buffer = buffer.slice(sepIndex + 2);
+      if (!rawBlock.trim()) continue;
+
+      let eventName = "message";
+      const dataLines = [];
+      for (const line of rawBlock.split("\n")) {
+        if (line.startsWith("event:")) {
+          eventName = line.slice(6).trim();
+        } else if (line.startsWith("data:")) {
+          dataLines.push(line.slice(5).trimStart());
+        }
+      }
+      if (!dataLines.length) continue;
+      let parsed = null;
+      try {
+        parsed = JSON.parse(dataLines.join("\n"));
+      } catch (_e) {
+        parsed = dataLines.join("\n");
+      }
+      onEvent(eventName, parsed);
+    }
+  }
+}
+
+function mountAssistantExtras(el, res) {
+  let html = "";
+
+  if (res.needs_clarification && res.clarification_options?.length) {
+    html += `<div class="clarify-row">${res.clarification_options
+      .map((opt) => `<button class="clarify-chip" data-clarify="${escapeHtml(opt)}">${escapeHtml(opt)}</button>`)
+      .join("")}</div>`;
+    el.innerHTML = html;
+    el.querySelectorAll("[data-clarify]").forEach((b) =>
+      b.addEventListener("click", () => sendMessage(b.dataset.clarify))
+    );
+    return;
+  }
+
+  const ui = res.ui_directives || {};
+
+  if (ui.evidence_pills?.length) {
+    html += `<div class="evidence-pills-row">${ui.evidence_pills
+      .map(
+        (p) => `<button class="ev-pill ${p.tone === "danger" ? "danger" : ""}" data-spot-widget="${escapeHtml(p.target_widget)}">${escapeHtml(p.label)}</button>`
+      )
+      .join("")}</div>`;
+  }
+
+  if (ui.reveal_prompts?.length) {
+    html += `<div class="reveal-prompts-stack">${ui.reveal_prompts
+      .map((rp) => {
+        const alreadyOpen = state.revealedWidgets.includes(rp.widget);
+        return `
+          <div class="reveal-card ${rp.tone === "alert" ? "alert" : ""}">
+            <div class="reveal-card-text">
+              <span class="reveal-badge">${escapeHtml(rp.badge)}</span> · ${escapeHtml(rp.text)}
+            </div>
+            <button class="reveal-btn" data-reveal-widget="${escapeHtml(rp.widget)}" ${alreadyOpen ? "disabled" : ""}>
+              ${alreadyOpen ? `${ICONS.check}<span>已展开</span>` : escapeHtml(rp.button_label)}
+            </button>
+          </div>
+        `;
+      })
+      .join("")}</div>`;
+  }
+
+  if (ui.action_cards?.length) {
+    const executedIds = new Set((state.snapshot?.executed_actions || []).map((a) => a.id));
+    html += `<div class="action-cards-stack"><div class="stack-label">可执行建议草稿</div>${ui.action_cards
+      .map((act) => {
+        const done = executedIds.has(act.id);
+        return `
+          <div class="action-draft-card">
+            <div>
+              <div class="action-priority">${escapeHtml(act.priority)}</div>
+              <div class="action-title">${escapeHtml(act.title)}</div>
+              <div class="action-impact">${escapeHtml(act.impact)}</div>
+            </div>
+            <button class="approve-btn" data-act-id="${escapeHtml(act.id)}" data-act-type="${escapeHtml(act.action_type)}" data-act-title="${escapeHtml(act.title)}" ${done ? "disabled" : ""}>
+              ${done ? `${ICONS.check}<span>已批准执行</span>` : "批准执行"}
+            </button>
+          </div>
+        `;
+      })
+      .join("")}</div>`;
+  }
+
+  if (ui.suggested_todo) {
+    const td = ui.suggested_todo;
+    const alreadyPinned = (state.snapshot?.todos || []).some((t) => t.title === td.title);
+    html += `
+      <div class="pin-todo-card">
+        <div class="pin-todo-info">
+          <strong>固定为长期追踪 Todo</strong>
+          <span>${escapeHtml(td.title)}</span>
+        </div>
+        <button class="pin-todo-btn" id="pin-todo-cta-btn" ${alreadyPinned ? "disabled" : ""}>
+          ${alreadyPinned ? `${ICONS.check}<span>已在追踪中</span>` : "固定到 Todo"}
+        </button>
+      </div>
+    `;
+  }
+
+  el.innerHTML = html;
+
+  el.querySelectorAll("[data-spot-widget]").forEach((pill) => {
+    const w = pill.dataset.spotWidget;
+    const highlightCard = (on) => {
+      const card = document.getElementById(`widget-${w}`);
+      if (card) card.classList.toggle("spotlight", on);
+    };
+    pill.addEventListener("mouseenter", () => highlightCard(true));
+    pill.addEventListener("mouseleave", () => highlightCard(false));
+    pill.addEventListener("click", () => {
+      if (!state.revealedWidgets.includes(w)) {
+        state.revealedWidgets.push(w);
+        renderEvidenceCanvas();
+      }
+      const card = document.getElementById(`widget-${w}`);
+      if (card) {
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+        card.classList.add("spotlight");
+        setTimeout(() => card.classList.remove("spotlight"), 1400);
+      }
+    });
+  });
+
+  el.querySelectorAll("[data-reveal-widget]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const w = btn.dataset.revealWidget;
+      if (!state.revealedWidgets.includes(w)) {
+        state.revealedWidgets.push(w);
+        renderEvidenceCanvas();
+      }
+      btn.innerHTML = `${ICONS.check}<span>已展开</span>`;
+      btn.disabled = true;
+      const target = document.getElementById(`widget-${w}`);
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  });
+
+  el.querySelectorAll("[data-act-id]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      state.snapshot = await apiPost("/api/actions/execute", {
+        action_id: btn.dataset.actId,
+        action_type: btn.dataset.actType,
+        title: btn.dataset.actTitle,
+      });
+      // Live-sync already-rendered right-canvas tool cards with updated store data
+      if (state.lastResponse?.tool_calls) {
+        for (const tc of state.lastResponse.tool_calls) {
+          if (tc.tool === "query_ingredient_ledger" && tc.status === "ok" && tc.data) {
+            tc.data.batches = JSON.parse(JSON.stringify(state.snapshot.data.ingredients));
+            tc.data.abnormal_count = tc.data.batches.filter((b) => b.status !== "normal").length;
+          }
+          if (tc.tool === "query_marketing_and_competitors" && tc.status === "ok" && tc.data) {
+            tc.data.marketing = JSON.parse(JSON.stringify(state.snapshot.data.marketing));
+          }
+        }
+        renderEvidenceCanvas(state.lastResponse);
+      }
+      btn.innerHTML = `${ICONS.check}<span>已批准执行</span>`;
+      btn.disabled = true;
+      syncChromeUI();
+      checkStaleBanner();
+      showToast(`已批准执行：${btn.dataset.actTitle}`);
+    });
+  });
+
+  const pinBtn = el.querySelector("#pin-todo-cta-btn");
+  if (pinBtn && ui.suggested_todo) {
+    pinBtn.addEventListener("click", async () => {
+      state.snapshot = await apiPost("/api/todos", ui.suggested_todo);
+      pinBtn.innerHTML = `${ICONS.check}<span>已在追踪中</span>`;
+      pinBtn.disabled = true;
+      syncChromeUI();
+      showToast("已固定到「持续追踪」Todo，可随时核查改善情况");
+    });
+  }
+}
+
+async function sendMessage(textOverride) {
+  if (state.isSending) return;
+  const input = document.getElementById("chat-input");
+  const text = (textOverride ?? input.value).trim();
+  if (!text) return;
+
+  if (!textOverride) input.value = "";
+  state.isSending = true;
+  document.getElementById("send-btn").disabled = true;
+
+  setAssistantMode("split");
+  appendUserBubble(text);
+  state.lastUserPrompt = text;
+
+  const container = document.getElementById("chat-messages");
+  const row = createStreamingAssistantCard();
+  const acc = row.querySelector(".thinking-accordion");
+  const summaryTextEl = row.querySelector(".thinking-summary-text");
+  const nodeStripEl = row.querySelector(".node-strip");
+  const stepsListEl = row.querySelector(".trace-steps-list");
+  const branchSlotEl = row.querySelector(".branch-slot");
+  const mdEl = row.querySelector(".md-body");
+  const extrasEl = row.querySelector(".dynamic-extras");
+
+  const nodesMap = {};
+  const toolRowEls = {};
+  const partialToolMap = {};
+  let streamedReply = "";
+  let finalRes = null;
+
+  try {
+    await consumeSseStream(
+      "/api/chat/stream",
+      {
+        message: text,
+        history: state.history,
+        clarification_count: state.clarificationCount,
+      },
+      (evName, evData) => {
+        if (evName === "node_update" && evData?.node) {
+          nodesMap[evData.node.id] = evData.node;
+          renderNodeStrip(nodeStripEl, nodesMap);
+        } else if (evName === "thought" && evData?.text) {
+          summaryTextEl.textContent = evData.text;
+        } else if (evName === "tool_start" && evData?.tool) {
+          const roundTag = `第 ${evData.round || 1} 轮`;
+          const stepEl = document.createElement("div");
+          stepEl.className = "trace-step-row";
+          stepEl.innerHTML = `
+            <span class="trace-step-main">
+              <span class="round-badge">${roundTag}</span>
+              <span>${escapeHtml(evData.label || evData.tool)}</span>
+            </span>
+            <span class="trace-meta">拉取中…</span>
+          `;
+          stepsListEl.appendChild(stepEl);
+          toolRowEls[`${evData.round}-${evData.tool}`] = stepEl;
+          summaryTextEl.textContent = `${roundTag}：${evData.label || evData.tool}`;
+          container.scrollTop = container.scrollHeight;
+        } else if (evName === "tool_done" && evData?.tool) {
+          const resObj = evData.result || {};
+          partialToolMap[evData.tool] = resObj;
+          const stepEl = toolRowEls[`${evData.round}-${evData.tool}`];
+          if (stepEl) {
+            const meta = stepEl.querySelector(".trace-meta");
+            const isErr = resObj.status !== "ok";
+            meta.className = `trace-meta ${isErr ? "err" : ""}`;
+            meta.textContent = `${isErr ? resObj.status : "完成"} · ${resObj.latency_ms ?? 0}ms`;
+          }
+          // Round 1 partial fly-in: show primary card on right canvas immediately!
+          if (evData.partial_widgets?.length) {
+            renderPartialCanvasWidgets(evData.partial_widgets, partialToolMap);
+          }
+        } else if (evName === "branch_decision" && evData) {
+          summaryTextEl.textContent = "第 1 轮线索评估完成，正在执行分叉决策…";
+          branchSlotEl.innerHTML = `
+            <div class="branch-callout">
+              <div class="branch-callout-title">${ICONS.branch}<span>Node 4 分叉判定</span></div>
+              <div>${escapeHtml(evData.branch_reason || "")}</div>
+              ${
+                evData.skipped_tools?.length && evData.skipped_reason
+                  ? `<div style="margin-top:3px;font-size:11px;color:var(--text-muted);">已裁剪：${escapeHtml(evData.skipped_reason)}</div>`
+                  : ""
+              }
+            </div>
+          `;
+          container.scrollTop = container.scrollHeight;
+        } else if (evName === "text_delta" && evData?.delta) {
+          streamedReply += evData.delta;
+          mdEl.innerHTML = renderMarkdown(streamedReply);
+          container.scrollTop = container.scrollHeight;
+        } else if (evName === "final_payload" && evData) {
+          finalRes = evData;
+        } else if (evName === "error" && evData?.error) {
+          throw new Error(evData.error);
+        }
+      }
+    );
+
+    if (finalRes) {
+      state.history.push({ role: "user", content: text });
+      state.history.push({ role: "assistant", content: finalRes.reply });
+      if (finalRes.needs_clarification) {
+        state.clarificationCount += 1;
+      } else {
+        state.clarificationCount = 0;
+        state.lastResponse = finalRes;
+        state.lastEvaluatedVersion = finalRes.data_version;
+        state.revealedWidgets = [...(finalRes.ui_directives?.active_widgets || [])];
+      }
+
+      // Render final node strip cleanly
+      const finalNodesMap = {};
+      for (const n of finalRes.nodes || []) finalNodesMap[n.id] = n;
+      renderNodeStrip(nodeStripEl, finalNodesMap);
+
+      // Auto-collapse thinking accordion smoothly into a 1-line summary bar
+      acc.classList.remove("is-streaming");
+      acc.classList.add("is-collapsed");
+      const tCount = (finalRes.tool_calls || []).length;
+      const hasBranchRound2 = Boolean(finalRes.branch_decision?.next_tools?.length);
+      if (finalRes.needs_clarification) {
+        summaryTextEl.textContent = "Node 2 口径确认 · 等待选择排查切入点";
+      } else if (tCount > 0) {
+        const rLabel = hasBranchRound2 ? "已完成 2 轮分叉推理" : "已完成 1 轮推理";
+        summaryTextEl.textContent = `${rLabel} · 调用 ${tCount} 个工具`;
+      } else {
+        summaryTextEl.textContent = "已完成本地规则校验";
+      }
+
+      mdEl.innerHTML = renderMarkdown(finalRes.reply || streamedReply);
+      mountAssistantExtras(extrasEl, finalRes);
+      renderEvidenceCanvas(finalRes);
+      checkStaleBanner();
+      container.scrollTop = container.scrollHeight;
+    }
+  } catch (err) {
+    acc.classList.remove("is-streaming");
+    acc.classList.add("is-collapsed");
+    summaryTextEl.textContent = "请求异常";
+    mdEl.innerHTML = `<p>请求出错：${escapeHtml(err.message)}</p>`;
+  } finally {
+    state.isSending = false;
+    document.getElementById("send-btn").disabled = false;
+  }
+}
+
+// --- Right Evidence Canvas & Interactive SVG Chart ---
+function renderPartialCanvasWidgets(widgetNames, partialToolMap) {
+  const container = document.getElementById("canvas-widgets");
+  const subtitle = document.getElementById("canvas-subtitle");
+  const traceBadge = document.getElementById("trace-count-badge");
+
+  state.revealedWidgets = [...widgetNames];
+  updateAiLinkedViews(widgetNames, null);
+  traceBadge.textContent = String(Object.keys(partialToolMap).length);
+  subtitle.textContent = "首轮核心证据已到达 · 正在分叉补查关联线索";
+
+  let html = "";
+  for (const w of widgetNames) {
+    if (w === "funnel") html += buildFunnelWidgetHtml(partialToolMap.query_business_funnel, new Set());
+    if (w === "reviews") html += buildReviewsWidgetHtml(partialToolMap.query_reviews_feedback, new Set());
+    if (w === "ingredients") html += buildIngredientsWidgetHtml(partialToolMap.query_ingredient_ledger, new Set());
+    if (w === "marketing") html += buildMarketingWidgetHtml(partialToolMap.query_marketing_and_competitors, new Set());
+  }
+  container.innerHTML = html;
+  bindCanvasWidgetInteractions(container);
+}
+
+function renderEvidenceCanvas(latestRes) {
+  const res = latestRes || state.lastResponse;
+  const container = document.getElementById("canvas-widgets");
+  const traceBadge = document.getElementById("trace-count-badge");
+  const subtitle = document.getElementById("canvas-subtitle");
+
+  if (!res || !res.tool_calls || res.tool_calls.length === 0) {
+    updateAiLinkedViews([], null);
+    traceBadge.textContent = "0";
+    subtitle.textContent = "确认排查口径后将飞入对应证据模块";
+    const d = state.snapshot?.data;
+    const f = d?.funnel;
+    const revPct = f ? pctDiff(f.revenue, f.prev_revenue) : 0;
+    const abnCount = d ? d.ingredients.filter((i) => i.status !== "normal").length : 0;
+    container.innerHTML = `
+      <div class="ev-card">
+        <div class="ev-card-title">等待确认诊断口径</div>
+        <p style="font-size:13px;color:var(--text-secondary);line-height:1.6;margin-top:6px;">
+          为避免盲目堆砌全量报表，请在左侧选择一个排查切入点，工作台将按线索分叉取数并飞入核心证据。
+        </p>
+      </div>
+      ${
+        f
+          ? `<div class="ev-card">
+              <div class="ev-card-head">
+                <div class="ev-card-title">当前门店脉搏速览</div>
+                <span class="tag-pill ${revPct <= -10 ? "red" : "green"}">待深入归因</span>
+              </div>
+              <div class="kpi-grid">
+                <div class="kpi-box"><div class="kpi-label">7日营收</div><div class="kpi-val">¥${f.revenue.toLocaleString()}</div><div class="kpi-delta ${revPct < 0 ? "down" : "up"}">${revPct}%</div></div>
+                <div class="kpi-box"><div class="kpi-label">老客复购</div><div class="kpi-val">${f.repeat_rate}%</div><div class="kpi-delta flat">上期 ${f.prev_repeat_rate}%</div></div>
+                <div class="kpi-box"><div class="kpi-label">店铺评分</div><div class="kpi-val">${d.reviews.rating}</div><div class="kpi-delta flat">差评 ${d.reviews.negative_count} 条</div></div>
+                <div class="kpi-box"><div class="kpi-label">品控台账</div><div class="kpi-val">${abnCount} 批</div><div class="kpi-delta ${abnCount > 0 ? "down" : "up"}">${abnCount > 0 ? "存在预警" : "全部新鲜"}</div></div>
+              </div>
+            </div>`
+          : ""
+      }
+    `;
+    return;
+  }
+
+  traceBadge.textContent = String(res.tool_calls.length);
+  subtitle.textContent = `${res.mode_used === "deepseek_api" ? "DeepSeek Function Calling" : "2 轮线索分叉推理"} · 已展开 ${state.revealedWidgets.length} 个模块`;
+
+  const tmap = {};
+  for (const tc of res.tool_calls) tmap[tc.tool] = tc;
+  const highlights = new Set(res.ui_directives?.highlights || []);
+  const widgets = state.revealedWidgets.length ? state.revealedWidgets : ["funnel"];
+  updateAiLinkedViews(widgets, res);
+
+  let html = "";
+  for (const w of widgets) {
+    if (w === "funnel") html += buildFunnelWidgetHtml(tmap.query_business_funnel, highlights);
+    if (w === "reviews") html += buildReviewsWidgetHtml(tmap.query_reviews_feedback, highlights);
+    if (w === "ingredients") html += buildIngredientsWidgetHtml(tmap.query_ingredient_ledger, highlights);
+    if (w === "marketing") html += buildMarketingWidgetHtml(tmap.query_marketing_and_competitors, highlights);
+  }
+  container.innerHTML = html;
+  bindCanvasWidgetInteractions(container);
+
+  if (state.drawerOpen) renderDrawerBody();
+}
+
+function bindCanvasWidgetInteractions(container) {
+  container.querySelectorAll("[data-fix-batch]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      state.snapshot = await apiPost("/api/ingredient/replace", { batch_id: btn.dataset.fixBatch });
+      syncChromeUI();
+      checkStaleBanner();
+      btn.innerHTML = `${ICONS.check}<span>已换新</span>`;
+      btn.disabled = true;
+      showToast("已记录新批次开盒，可点击顶部重问验证诊断更新");
+    });
+  });
+  container.querySelectorAll("[data-jump-view]").forEach((btn) => {
+    btn.addEventListener("click", () => switchView(btn.dataset.jumpView));
+  });
+  bindChartTooltips(container);
+}
+
+function buildTrendSvg(dailyTrend) {
+  if (!dailyTrend || dailyTrend.length < 2) return "";
+  const vals = dailyTrend.flatMap((d) => [d.revenue, d.prev]);
+  const rawMin = Math.min(...vals);
+  const rawMax = Math.max(...vals);
+  const minV = Math.floor((rawMin * 0.92) / 100) * 100;
+  const maxV = Math.ceil((rawMax * 1.05) / 100) * 100;
+  const midV = Math.round((minV + maxV) / 2);
+
+  const w = 520;
+  const h = 116;
+  const padLeft = 46;
+  const padRight = 18;
+  const padY = 14;
+
+  const toX = (i) => padLeft + (i / (dailyTrend.length - 1)) * (w - padLeft - padRight);
+  const toY = (v) => padY + ((maxV - v) / (maxV - minV || 1)) * (h - padY * 2);
+
+  const yTicks = [maxV, midV, minV]
+    .map((tv) => {
+      const ty = toY(tv).toFixed(1);
+      return `
+        <line x1="${padLeft}" y1="${ty}" x2="${w - padRight}" y2="${ty}" stroke="var(--border-hairline)" stroke-width="1" />
+        <text x="${padLeft - 6}" y="${Number(ty) + 3}" text-anchor="end" font-size="10" fill="var(--text-muted)">¥${(tv / 1000).toFixed(1)}k</text>
+      `;
+    })
+    .join("");
+
+  const currPts = dailyTrend.map((d, i) => `${toX(i).toFixed(1)},${toY(d.revenue).toFixed(1)}`).join(" ");
+  const prevPts = dailyTrend.map((d, i) => `${toX(i).toFixed(1)},${toY(d.prev).toFixed(1)}`).join(" ");
+  const areaPts = `${toX(0).toFixed(1)},${h - 4} ${currPts} ${toX(dailyTrend.length - 1).toFixed(1)},${h - 4}`;
+
+  const guides = dailyTrend
+    .map((d, i) => {
+      const cx = toX(i).toFixed(1);
+      return `<line class="chart-guide-line" data-guide-idx="${i}" x1="${cx}" y1="${padY - 4}" x2="${cx}" y2="${h - 2}" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="3 3" />`;
+    })
+    .join("");
+
+  const dots = dailyTrend
+    .map((d, i) => {
+      const cx = toX(i).toFixed(1);
+      const cy = toY(d.revenue).toFixed(1);
+      return `
+        <circle class="chart-point-ring" data-ring-idx="${i}" cx="${cx}" cy="${cy}" r="7" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" />
+        <circle cx="${cx}" cy="${cy}" r="3.2" fill="var(--accent)" />
+        <circle class="chart-hit-dot" data-chart-idx="${i}" cx="${cx}" cy="${cy}" r="15" fill="transparent" />
+      `;
+    })
+    .join("");
+
+  const labels = dailyTrend
+    .map(
+      (d, i) =>
+        `<text x="${toX(i).toFixed(1)}" y="${h + 15}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${escapeHtml(d.day)}</text>`
+    )
+    .join("");
+
+  const trendJson = escapeHtml(JSON.stringify(dailyTrend));
+
+  return `
+    <div class="chart-wrap" data-trend='${trendJson}'>
+      <div class="chart-head">
+        <span>近 7 日营业额走势（实线：本期 · 虚线：上期基线）</span>
+        <span>单位：元 · 悬停看明细</span>
+      </div>
+      <svg viewBox="0 0 ${w} ${h + 22}" width="100%" height="134" style="overflow:visible;">
+        <defs>
+          <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.0" />
+          </linearGradient>
+        </defs>
+        ${yTicks}
+        ${guides}
+        <polyline points="${prevPts}" fill="none" stroke="var(--text-muted)" stroke-width="1.4" stroke-dasharray="4 4" opacity="0.55" />
+        <polygon points="${areaPts}" fill="url(#revGrad)" />
+        <polyline class="trend-path" points="${currPts}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+        ${dots}
+        ${labels}
+      </svg>
+      <div class="chart-tooltip hidden"></div>
+    </div>
+  `;
+}
+
+function bindChartTooltips(rootEl) {
+  rootEl.querySelectorAll(".chart-wrap[data-trend]").forEach((wrap) => {
+    let points = [];
+    try {
+      points = JSON.parse(wrap.dataset.trend || "[]");
+    } catch (_e) {
+      return;
+    }
+    const tooltip = wrap.querySelector(".chart-tooltip");
+    const svg = wrap.querySelector("svg");
+    if (!tooltip || !svg || !points.length) return;
+
+    const clearHover = () => {
+      tooltip.classList.add("hidden");
+      wrap.querySelectorAll(".chart-point-ring.active, .chart-guide-line.active").forEach((el) => {
+        el.classList.remove("active");
+      });
+    };
+
+    wrap.querySelectorAll(".chart-hit-dot").forEach((hit) => {
+      const idx = Number(hit.dataset.chartIdx);
+      const pt = points[idx];
+      if (!pt) return;
+
+      const showAtPoint = () => {
+        clearHover();
+        const ring = wrap.querySelector(`[data-ring-idx="${idx}"]`);
+        const guide = wrap.querySelector(`[data-guide-idx="${idx}"]`);
+        if (ring) ring.classList.add("active");
+        if (guide) guide.classList.add("active");
+
+        const diffAmt = pt.revenue - pt.prev;
+        const diffPct = pctDiff(pt.revenue, pt.prev);
+        const sign = diffAmt >= 0 ? "+" : "-";
+        const pctSign = diffPct >= 0 ? "+" : "";
+        const cls = diffAmt < 0 ? "delta-neg" : "delta-pos";
+
+        tooltip.innerHTML = `
+          <div class="chart-tooltip-day">${escapeHtml(pt.day)}</div>
+          <div class="chart-tooltip-row"><span>本期营收</span><strong>¥${pt.revenue.toLocaleString()}</strong></div>
+          <div class="chart-tooltip-row"><span>上期基线</span><span>¥${pt.prev.toLocaleString()}</span></div>
+          <div class="chart-tooltip-row"><span>环比差额</span><span class="${cls}">${sign}¥${Math.abs(diffAmt).toLocaleString()} (${pctSign}${diffPct}%)</span></div>
+        `;
+
+        const wrapRect = wrap.getBoundingClientRect();
+        const dotRect = hit.getBoundingClientRect();
+        const leftPx = Math.max(98, Math.min(wrapRect.width - 98, dotRect.left - wrapRect.left + dotRect.width / 2));
+        const topPx = dotRect.top - wrapRect.top + dotRect.height / 2;
+
+        // Place below unless dot is near the very bottom of the chart, keeping .chart-head clear
+        if (topPx < 130) {
+          tooltip.classList.remove("pos-above");
+          tooltip.classList.add("pos-below");
+        } else {
+          tooltip.classList.remove("pos-below");
+          tooltip.classList.add("pos-above");
+        }
+
+        tooltip.style.left = `${leftPx}px`;
+        tooltip.style.top = `${topPx}px`;
+        tooltip.classList.remove("hidden");
+      };
+
+      hit.addEventListener("mouseenter", showAtPoint);
+      hit.addEventListener("mouseleave", clearHover);
+    });
+
+    wrap.addEventListener("mouseleave", clearHover);
+  });
+}
+
+function buildFunnelWidgetHtml(toolRes, highlights) {
+  if (!toolRes) return "";
+  if (toolRes.status !== "ok") {
+    return `
+      <div class="ev-card alert-border" id="widget-funnel">
+        <div class="ev-card-head">
+          <div class="ev-card-title">经营漏斗与核心大盘</div>
+          <span class="tag-pill red">${escapeHtml(toolRes.status)}</span>
+        </div>
+        <p style="font-size:13px;color:var(--red);">${escapeHtml(toolRes.error)}</p>
+      </div>
+    `;
+  }
+  const f = toolRes.data.funnel;
+  const revPct = pctDiff(f.revenue, f.prev_revenue);
+  const newPct = pctDiff(f.new_customer_orders, f.prev_new_customer_orders);
+  const repPp = ppDiff(f.repeat_rate, f.prev_repeat_rate);
+  const passPp = ppDiff(f.pass_renewal_rate, f.prev_pass_renewal_rate);
+
+  const isRevHot = highlights.has("revenue_drop");
+  const isRetHot = highlights.has("retention_drop");
+  const isAcqHot = highlights.has("acquisition_drop");
+
+  return `
+    <div class="ev-card ${isRevHot || isRetHot || isAcqHot ? "alert-border" : ""}" id="widget-funnel">
+      <div class="ev-card-head">
+        <div class="ev-card-title">经营转化漏斗与用户资产 <span class="tag-pill ${revPct <= -10 ? "red" : "green"}">${revPct >= 0 ? "+" : ""}${revPct}%</span></div>
+        <div class="ev-head-actions">
+          <span style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(f.date_range_label)}</span>
+          <button class="goto-module-btn" data-jump-view="funnel_reviews">前往「经营口碑」完整页 →</button>
+        </div>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-box ${isRevHot ? "hot" : ""}">
+          <div class="kpi-label">7日总营收</div>
+          <div class="kpi-val">¥${f.revenue.toLocaleString()}</div>
+          <div class="kpi-delta ${revPct < 0 ? "down" : "up"}">较上期 ${revPct}%</div>
+        </div>
+        <div class="kpi-box ${isAcqHot ? "hot" : ""}">
+          <div class="kpi-label">新客首单</div>
+          <div class="kpi-val">${f.new_customer_orders} 单</div>
+          <div class="kpi-delta ${newPct <= -10 ? "down" : "flat"}">较上期 ${newPct}%</div>
+        </div>
+        <div class="kpi-box ${isRetHot ? "hot" : ""}">
+          <div class="kpi-label">老客复购率</div>
+          <div class="kpi-val">${f.repeat_rate}%</div>
+          <div class="kpi-delta ${repPp <= -5 ? "down" : "flat"}">${repPp >= 0 ? "+" : ""}${repPp}pp</div>
+        </div>
+        <div class="kpi-box ${isRetHot ? "hot" : ""}">
+          <div class="kpi-label">周卡/月卡续费</div>
+          <div class="kpi-val">${f.pass_renewal_rate}%</div>
+          <div class="kpi-delta ${passPp <= -8 ? "down" : "flat"}">${passPp >= 0 ? "+" : ""}${passPp}pp</div>
+        </div>
+      </div>
+      ${buildTrendSvg(f.daily_trend)}
+      <div class="funnel-rows">
+        <div class="funnel-row">
+          <span>曝光 → 进店率</span>
+          <div class="bar-track"><div class="bar-fill ${isAcqHot ? "danger" : ""}" style="width:${Math.max(4, Math.min(100, f.visit_rate))}%"></div></div>
+          <span>${f.visit_rate}% (前${f.prev_visit_rate}%)</span>
+        </div>
+        <div class="funnel-row">
+          <span>进店 → 下单转化</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.max(4, Math.min(100, f.order_conversion_rate))}%"></div></div>
+          <span>${f.order_conversion_rate}% (前${f.prev_order_conversion_rate}%)</span>
+        </div>
+        <div class="funnel-row">
+          <span>套餐/周卡核销</span>
+          <div class="bar-track"><div class="bar-fill ${isRetHot ? "danger" : ""}" style="width:${Math.max(4, Math.min(100, f.bundle_redemption_rate))}%"></div></div>
+          <span>${f.bundle_redemption_rate}% (前${f.prev_bundle_redemption_rate}%)</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderStarsSvg(count) {
+  const n = Math.max(0, Math.min(5, Number(count || 0)));
+  let s = `<span class="rating-stars" aria-label="${n}星">`;
+  for (let i = 0; i < n; i++) s += ICONS.star;
+  s += `</span>`;
+  return s;
+}
+
+function buildReviewsWidgetHtml(toolRes, highlights) {
+  if (!toolRes) return "";
+  if (toolRes.status !== "ok") {
+    return `
+      <div class="ev-card alert-border" id="widget-reviews">
+        <div class="ev-card-head"><div class="ev-card-title">口碑与差评监测</div><span class="tag-pill red">工具异常已降级</span></div>
+        <p style="font-size:13px;color:var(--red);">${escapeHtml(toolRes.error)}</p>
+      </div>
+    `;
+  }
+  const r = toolRes.data;
+  const isHot = highlights.has("quality_reviews_spike");
+  const clustersHtml = (r.clusters || [])
+    .map((c) => `<span class="tag-pill ${c.sentiment === "quality" ? "red" : "amber"}">${escapeHtml(c.tag)} ×${c.count}</span>`)
+    .join(" ");
+
+  const sourceItems = (r.matched_items && r.matched_items.length ? r.matched_items : r.items) || [];
+  const itemsHtml = sourceItems
+    .slice(0, 4)
+    .map((item) => {
+      let text = escapeHtml(item.text);
+      for (const kw of item.keywords || []) {
+        text = text.replace(escapeHtml(kw), `<span class="hl-bad">${escapeHtml(kw)}</span>`);
+      }
+      return `
+        <div class="review-item">
+          <div class="review-meta">
+            <span><strong>${escapeHtml(item.sku)}</strong> · ${escapeHtml(item.channel)} · ${renderStarsSvg(item.rating)}</span>
+            <span>${escapeHtml(item.date)}</span>
+          </div>
+          <div>${text}</div>
+        </div>
+      `;
+    })
+    .join("");
+
+  const hasQualityIssue = (r.clusters || []).some((c) => c.sentiment === "quality");
+
+  return `
+    <div class="ev-card ${isHot ? "alert-border" : ""}" id="widget-reviews">
+      <div class="ev-card-head">
+        <div class="ev-card-title">评价与口碑高亮 <span class="tag-pill ${r.negative_count >= 5 ? "red" : "green"}">${r.rating} 分 · 差评 ${r.negative_count} 条</span></div>
+        <div class="ev-head-actions">
+          <button class="goto-module-btn" data-jump-view="funnel_reviews">前往「经营口碑」完整页 →</button>
+        </div>
+      </div>
+      ${
+        hasQualityIssue
+          ? `<div class="teaching-cue-bar">
+               <span>排查路径：看到口感/新鲜度差评 → 点右侧按钮去「品控台账」核对开盒批次与进货供应商</span>
+               <button class="teaching-cue-link" data-jump-view="ingredients">去品控台账溯源 →</button>
+             </div>`
+          : ""
+      }
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">${clustersHtml}</div>
+      ${itemsHtml}
+    </div>
+  `;
+}
+
+function buildIngredientsWidgetHtml(toolRes, highlights) {
+  if (!toolRes) return "";
+  if (toolRes.status !== "ok") {
+    return `<div class="ev-card alert-border" id="widget-ingredients"><div class="ev-card-title">品控台账</div><p style="color:var(--red);">${escapeHtml(toolRes.error)}</p></div>`;
+  }
+  const batches = toolRes.data.batches || [];
+  const isHot = highlights.has("ingredient_freshness_alert");
+  const rowsHtml = batches
+    .map((b) => {
+      const badgeClass = b.status === "expired" ? "red" : b.status === "expiring" ? "amber" : "green";
+      const badgeText =
+        b.status === "expired"
+          ? `超时 ${Math.abs(b.remaining_hours)}h`
+          : b.status === "expiring"
+          ? `临期 ${b.remaining_hours}h`
+          : `新鲜 ${b.remaining_hours}h`;
+      const actionBtn =
+        b.status !== "normal"
+          ? `<button class="secondary-btn" data-fix-batch="${escapeHtml(b.batch_id)}">换新批次</button>`
+          : "";
+      return `
+        <div class="batch-row-card ${b.status !== "normal" ? "is-alert" : ""}">
+          <div class="batch-row-info">
+            <div class="batch-row-top">
+              <strong>${escapeHtml(b.name)}</strong>
+              <span style="color:var(--text-muted);font-size:11px;">${escapeHtml(b.batch_id)}</span>
+              ${b.supplier ? `<span class="tag-pill blue">${escapeHtml(b.supplier)}</span>` : ""}
+            </div>
+            <div class="batch-row-sub">
+              开盒 ${escapeHtml(b.opened_at)}（保质 ${b.shelf_life_hours}h · ${escapeHtml(b.storage_zone || "冷藏区")}）· 关联：${escapeHtml((b.linked_skus || []).join("、"))}
+            </div>
+          </div>
+          <div class="batch-row-actions">
+            <span class="tag-pill ${badgeClass}">${badgeText}</span>
+            ${actionBtn}
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  return `
+    <div class="ev-card ${isHot ? "alert-border" : ""}" id="widget-ingredients">
+      <div class="ev-card-head">
+        <div class="ev-card-title">生意前品控与供应商批次溯源</div>
+        <div class="ev-head-actions">
+          <span class="tag-pill ${toolRes.data.abnormal_count > 0 ? "red" : "green"}">异常 ${toolRes.data.abnormal_count} 批</span>
+          <button class="goto-module-btn" data-jump-view="ingredients">前往「品控台账」完整页 →</button>
+        </div>
+      </div>
+      <div class="teaching-cue-bar">
+        <span>溯源习惯：遇到单品差评或周卡骤跌，随时去左侧「品控台账」查开盒时间与供应商，决定换批或换供</span>
+      </div>
+      <div class="batch-list">${rowsHtml}</div>
+    </div>
+  `;
+}
+
+function buildMarketingWidgetHtml(toolRes, highlights) {
+  if (!toolRes) return "";
+  if (toolRes.status !== "ok") {
+    return `
+      <div class="ev-card alert-border" id="widget-marketing">
+        <div class="ev-card-head"><div class="ev-card-title">千川投流与同行对比</div><span class="tag-pill red">工具异常已降级</span></div>
+        <p style="font-size:13px;color:var(--red);">${escapeHtml(toolRes.error)}</p>
+      </div>
+    `;
+  }
+  const m = toolRes.data.marketing;
+  const comps = toolRes.data.competitors || [];
+  const ctrPct = pctDiff(m.ad_ctr, m.prev_ad_ctr);
+  const isHot = highlights.has("ad_efficiency_drop") || highlights.has("competitor_price_pressure");
+
+  const compRows = comps
+    .map(
+      (c) => `
+      <tr>
+        <td><strong>${escapeHtml(c.name)}</strong> (${c.distance_m}m)</td>
+        <td>${escapeHtml(c.hero_bundle)}</td>
+        <td><strong>¥${c.price}</strong></td>
+        <td>${c.promo_active ? `<span class="tag-pill red">低价促销中</span> ` : ""}${escapeHtml(c.promo_detail)}</td>
+      </tr>
+    `
+    )
+    .join("");
+
+  return `
+    <div class="ev-card ${isHot ? "alert-border" : ""}" id="widget-marketing">
+      <div class="ev-card-head">
+        <div class="ev-card-title">千川投流、营销核销与周边竞品</div>
+        <div class="ev-head-actions">
+          <span class="tag-pill ${m.ad_roi < 1.8 ? "red" : "blue"}">GMV ROI ${m.ad_roi} · 净ROI ${m.net_roi ?? 1.5}</span>
+          <button class="goto-module-btn" data-jump-view="marketing">前往「营销竞品」完整页 →</button>
+        </div>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-box ${ctrPct <= -25 ? "hot" : ""}">
+          <div class="kpi-label">千川点击率 CTR</div>
+          <div class="kpi-val">${m.ad_ctr}%</div>
+          <div class="kpi-delta ${ctrPct <= -20 ? "down" : "flat"}">较上期 ${ctrPct}%</div>
+        </div>
+        <div class="kpi-box ${m.ad_roi < 1.8 ? "hot" : ""}">
+          <div class="kpi-label">投放 ROI</div>
+          <div class="kpi-val">${m.ad_roi}</div>
+          <div class="kpi-delta ${m.ad_roi < 1.8 ? "down" : "flat"}">上期 ${m.prev_ad_roi}</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">优惠券核销率</div>
+          <div class="kpi-val">${m.coupon_redemption_rate}%</div>
+          <div class="kpi-delta flat">上期 ${m.prev_coupon_redemption_rate}%</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">达人探店核销</div>
+          <div class="kpi-val">${m.kol_orders} 单</div>
+          <div class="kpi-delta flat">上期 ${m.prev_kol_orders} 单</div>
+        </div>
+      </div>
+      <table class="clean-table">
+        <thead><tr><th>周边同行</th><th>主打套餐</th><th>售价</th><th>当前动态</th></tr></thead>
+        <tbody>${compRows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+// --- View 2: Pinned Todo Tracker View ---
+function renderTodosView() {
+  const todos = state.snapshot.todos || [];
+  const d = state.snapshot.data;
+  const container = document.getElementById("todos-view-content");
+
+  if (!todos.length) {
+    container.innerHTML = `
+      <div class="ev-card" style="text-align:center;padding:42px 24px;">
+        <div style="font-size:15px;font-weight:600;margin-bottom:8px;">暂无正在追踪的经营 Todo</div>
+        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">
+          向 AI 发起一次经营诊断后，可以将核心结论固定到这里，方便后续随时点开评论区或投流看板确认是否真正改善。
+        </p>
+        <button class="accent-btn" id="empty-todo-go-ai">回到 AI 助理发起诊断</button>
+      </div>
+    `;
+    document.getElementById("empty-todo-go-ai").addEventListener("click", () => switchView("assistant"));
+    return;
+  }
+
+  const cardsHtml = todos
+    .map((t) => {
+      const base = t.baseline_metrics || {};
+      let liveStatus = "";
+      let improved = false;
+      if (t.metric_key === "reviews") {
+        const baseNeg = base.negative_count ?? 9;
+        const basePass = base.pass_renewal_rate ?? 27.5;
+        improved =
+          d.reviews.negative_count < baseNeg &&
+          d.reviews.negative_count <= 2 &&
+          d.funnel.pass_renewal_rate >= basePass;
+        liveStatus = `最新实时：差评 ${d.reviews.negative_count} 条 · 评分 ${d.reviews.rating} · 周卡续费 ${d.funnel.pass_renewal_rate}%`;
+      } else if (t.metric_key === "marketing") {
+        const netRoi = d.marketing.net_roi ?? 1.5;
+        const breakEven = d.marketing.break_even_roi ?? 1.65;
+        improved = netRoi >= 1.0 && d.marketing.ad_roi >= breakEven && d.marketing.ad_ctr >= 3.0;
+        liveStatus = `最新实时：CTR ${d.marketing.ad_ctr}% · GMV ROI ${d.marketing.ad_roi} · 净ROI ${netRoi}`;
+      } else {
+        const baseRev = base.revenue ?? d.funnel.revenue;
+        const baseNeg = base.negative_count ?? d.reviews.negative_count;
+        improved = d.funnel.revenue > baseRev && d.reviews.negative_count <= baseNeg;
+        liveStatus = `最新实时：7日营收 ¥${d.funnel.revenue.toLocaleString()} · 净毛利 ¥${(d.funnel.net_profit || 0).toLocaleString()}`;
+      }
+
+      const targetView = t.target_widget === "marketing" ? "marketing" : t.target_widget === "ingredients" ? "ingredients" : "funnel_reviews";
+
+      return `
+        <div class="todo-card">
+          <div style="min-width:0;flex:1;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
+              <strong style="font-size:14.5px;">${escapeHtml(t.title)}</strong>
+              <span class="tag-pill ${improved ? "green" : "amber"}">${improved ? "复合指标已达标" : "基线锁定 · 追踪中"}</span>
+            </div>
+            <p style="font-size:13px;color:var(--text-secondary);line-height:1.55;">${escapeHtml(t.summary)}</p>
+            <div class="todo-card-meta">
+              <span class="tag-pill blue">${escapeHtml(t.baseline_label)}</span>
+              <span class="tag-pill ${improved ? "green" : "red"}">${escapeHtml(liveStatus)}</span>
+              <span style="color:var(--text-muted);align-self:center;">复核周期 ${t.review_horizon_days || 7} 天 · 固定于 ${escapeHtml(t.created_at)}</span>
+            </div>
+          </div>
+          <div class="todo-actions">
+            <button class="secondary-btn" data-open-target="${targetView}">查看关联模块</button>
+            <button class="kill-btn" data-resolve-todo="${escapeHtml(t.id)}">标记已解决</button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  container.innerHTML = `<div class="todo-grid">${cardsHtml}</div>`;
+
+  container.querySelectorAll("[data-open-target]").forEach((btn) => {
+    btn.addEventListener("click", () => switchView(btn.dataset.openTarget));
+  });
+  container.querySelectorAll("[data-resolve-todo]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      state.snapshot = await apiPost("/api/todos/resolve", { todo_id: btn.dataset.resolveTodo });
+      syncChromeUI();
+      renderTodosView();
+      showToast("已解决并移除该追踪 Todo");
+    });
+  });
+}
+
+// --- Manual Pages ---
+function renderIngredientsPage() {
+  const snap = state.snapshot;
+  const list = snap.data.ingredients || [];
+  const abnormalList = list.filter((b) => b.status !== "normal");
+  const totalWaste = list.reduce((sum, b) => sum + Number(b.estimated_waste_cost || 0), 0);
+  const abnormalSuppliers = [...new Set(abnormalList.map((b) => b.supplier).filter(Boolean))];
+
+  const rows = list
+    .map((b) => {
+      const cls = b.status === "expired" ? "red" : b.status === "expiring" ? "amber" : "green";
+      const txt = b.status === "expired" ? `已超时 ${Math.abs(b.remaining_hours)}h` : b.status === "expiring" ? `临期 ${b.remaining_hours}h` : `新鲜 ${b.remaining_hours}h`;
+      const waste = Number(b.estimated_waste_cost || 0);
+      return `
+        <tr class="${b.status !== "normal" ? "row-alert" : ""}">
+          <td><strong>${escapeHtml(b.name)}</strong><br/><span style="color:var(--text-muted);font-size:11.5px;">${escapeHtml(b.batch_id)}</span></td>
+          <td><strong>${escapeHtml(b.supplier || "未登记供应商")}</strong><br/><span style="color:var(--text-muted);font-size:11.5px;">${escapeHtml(b.storage_zone || "冷藏区")}</span></td>
+          <td>${escapeHtml(b.opened_at)}<br/><span style="color:var(--text-muted);font-size:11.5px;">${escapeHtml(b.opened_by || "早班员工")}</span></td>
+          <td>${b.shelf_life_hours} 小时</td>
+          <td><span class="tag-pill ${cls}">${txt}</span></td>
+          <td>${escapeHtml((b.linked_skus || []).join("、"))}${waste > 0 ? `<br/><span style="color:var(--red);font-size:11px;">预估报损 ¥${waste}</span>` : ""}</td>
+          <td><button class="secondary-btn manual-replace-btn" data-bid="${escapeHtml(b.batch_id)}">换新开盒</button></td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  document.getElementById("manual-ingredients-content").innerHTML = `
+    <div class="kpi-grid" style="margin-bottom:16px;">
+      <div class="kpi-box">
+        <div class="kpi-label">在用原料批次</div>
+        <div class="kpi-val">${list.length} 批</div>
+        <div class="kpi-delta flat">实时覆盖主食与加购饮品</div>
+      </div>
+      <div class="kpi-box ${abnormalList.length > 0 ? "hot" : ""}">
+        <div class="kpi-label">超时 / 临期预警</div>
+        <div class="kpi-val">${abnormalList.length} 批</div>
+        <div class="kpi-delta ${abnormalList.length > 0 ? "down" : "up"}">${abnormalList.length > 0 ? "需立即下架换新" : "全部新鲜可用"}</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">异常预估损耗成本</div>
+        <div class="kpi-val">¥${totalWaste.toLocaleString()}</div>
+        <div class="kpi-delta ${totalWaste > 0 ? "down" : "up"}">${totalWaste > 0 ? "直接挤压单店毛利" : "损耗受控"}</div>
+      </div>
+      <div class="kpi-box ${abnormalSuppliers.length > 0 ? "hot" : ""}">
+        <div class="kpi-label">异常集中进货商</div>
+        <div class="kpi-val" style="font-size:14.5px;line-height:1.35;">${escapeHtml(abnormalSuppliers.join(" / ") || "暂无异常货源")}</div>
+        <div class="kpi-delta flat">支持按批次追溯换供</div>
+      </div>
+    </div>
+
+    <div class="ev-card" style="margin-bottom:16px;">
+      <div class="ev-card-title" style="margin-bottom:10px;">开店前登记新开盒食材（记录批次与供应商）</div>
+      <div class="form-row">
+        <div>
+          <div class="kpi-label">食材名称</div>
+          <input id="new-ing-name" class="mac-input" placeholder="如：赣南鲜切橙肉" />
+        </div>
+        <div>
+          <div class="kpi-label">进货供应商</div>
+          <input id="new-ing-supplier" class="mac-input" value="鲜丰果蔬基地" style="width:130px;" />
+        </div>
+        <div>
+          <div class="kpi-label">存放温区</div>
+          <input id="new-ing-zone" class="mac-input" value="冷藏 2-4℃" style="width:110px;" />
+        </div>
+        <div>
+          <div class="kpi-label">保质期 (h)</div>
+          <input id="new-ing-life" type="number" class="mac-input" value="24" style="width:82px;" />
+        </div>
+        <div>
+          <div class="kpi-label">剩余效期 (h)</div>
+          <input id="new-ing-rem" type="number" class="mac-input" value="24" style="width:86px;" />
+        </div>
+        <div>
+          <div class="kpi-label">关联菜品</div>
+          <input id="new-ing-sku" class="mac-input" value="鲜橙烟熏鸭胸谷物碗" />
+        </div>
+        <button id="add-ing-btn" class="accent-btn">记录开盒批次</button>
+      </div>
+    </div>
+    <div class="ev-card">
+      <table class="clean-table">
+        <thead><tr><th>食材 / 批次号</th><th>进货供应商 & 温区</th><th>开盒时间 / 经办</th><th>保质期</th><th>当前状态</th><th>关联菜品 & 损耗</th><th>处置</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+
+  document.getElementById("add-ing-btn").addEventListener("click", async () => {
+    state.snapshot = await apiPost("/api/ingredient/add", {
+      name: document.getElementById("new-ing-name").value.trim() || "水波蛋原液",
+      supplier: document.getElementById("new-ing-supplier").value.trim() || "绿源冷链农批",
+      storage_zone: document.getElementById("new-ing-zone").value.trim() || "冷藏 2-4℃",
+      shelf_life_hours: Number(document.getElementById("new-ing-life").value || 24),
+      remaining_hours: Number(document.getElementById("new-ing-rem").value ?? 24),
+      linked_skus: [document.getElementById("new-ing-sku").value.trim() || "招牌轻食碗"],
+    });
+    syncChromeUI();
+    renderIngredientsPage();
+    showToast("已登记新开盒食材批次与供应商信息");
+  });
+
+  document.querySelectorAll(".manual-replace-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      state.snapshot = await apiPost("/api/ingredient/replace", { batch_id: btn.dataset.bid });
+      syncChromeUI();
+      renderIngredientsPage();
+      showToast("已更换新批次并重置效期");
+    });
+  });
+}
+
+function renderFunnelReviewsPage() {
+  const f = state.snapshot.data.funnel;
+  const r = state.snapshot.data.reviews;
+  const revPct = pctDiff(f.revenue, f.prev_revenue);
+  const netPct = pctDiff(f.net_profit, f.prev_net_profit);
+  const newPct = pctDiff(f.new_customer_orders, f.prev_new_customer_orders);
+  const repPp = ppDiff(f.repeat_rate, f.prev_repeat_rate);
+  const passPp = ppDiff(f.pass_renewal_rate, f.prev_pass_renewal_rate);
+
+  const chEntries = Object.values(f.channels || {});
+  const chHtml = chEntries
+    .map((ch) => {
+      const chRevPct = pctDiff(ch.revenue, ch.prev_revenue);
+      const chRepPp = ppDiff(ch.repeat_rate, ch.prev_repeat_rate);
+      return `
+        <div class="batch-row-card" style="margin-bottom:8px;">
+          <div class="batch-row-info">
+            <div class="batch-row-top">
+              <strong>${escapeHtml(ch.label)}</strong>
+              <span class="tag-pill ${chRevPct <= -10 ? "red" : "green"}">营收 ${chRevPct >= 0 ? "+" : ""}${chRevPct}%</span>
+            </div>
+            <div class="batch-row-sub">
+              近7天 ¥${ch.revenue.toLocaleString()}（上期 ¥${ch.prev_revenue.toLocaleString()}）· 订单 ${ch.orders} 单（前 ${ch.prev_orders}）· 复购 ${ch.repeat_rate}%（${chRepPp >= 0 ? "+" : ""}${chRepPp}pp）
+            </div>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  const skuRows = f.skus
+    .map((s) => {
+      const pct = pctDiff(s.orders, s.prev_orders);
+      return `
+        <tr class="${pct <= -20 ? "row-alert" : ""}">
+          <td><strong>${escapeHtml(s.name)}</strong><br/><span style="color:var(--text-muted);font-size:11px;">${escapeHtml(s.category)}</span></td>
+          <td>¥${s.unit_price}</td>
+          <td>${s.margin_pct ?? 60}%</td>
+          <td>${s.orders} (前${s.prev_orders})</td>
+          <td><span class="tag-pill ${pct <= -15 ? "red" : "green"}">${pct >= 0 ? "+" : ""}${pct}%</span></td>
+          <td>${s.avg_rating ?? 4.8} 分</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const filterMode = state.reviewFilter || "all";
+  const filteredReviews = (r.items || []).filter((item) => {
+    if (filterMode === "negative") return Number(item.rating) <= 3;
+    if (filterMode === "positive") return Number(item.rating) >= 4;
+    return true;
+  });
+
+  const reviewsHtml = filteredReviews
+    .map((i) => {
+      const isNeg = Number(i.rating) <= 3;
+      const traceCta =
+        isNeg && (i.linked_batch_id || (i.keywords || []).some((k) => /牛油果|鸡胸|酸味|氧化|批次/.test(k)))
+          ? `<button class="review-trace-link" data-jump-view="ingredients">去品控台账查${i.linked_batch_id ? "批次 " + escapeHtml(i.linked_batch_id) : "开盒供应商"} →</button>`
+          : "";
+      return `
+        <div class="review-item">
+          <div class="review-meta">
+            <span><strong>${escapeHtml(i.sku)}</strong> · ${escapeHtml(i.channel)} · ${renderStarsSvg(i.rating)}</span>
+            <span>${escapeHtml(i.date)}</span>
+          </div>
+          <div>${escapeHtml(i.text)}</div>
+          ${traceCta}
+        </div>
+      `;
+    })
+    .join("");
+
+  document.getElementById("manual-funnel-content").innerHTML = `
+    <div class="kpi-grid cols-6" style="margin-bottom:16px;">
+      <div class="kpi-box"><div class="kpi-label">7日总营收</div><div class="kpi-val">¥${f.revenue.toLocaleString()}</div><div class="kpi-delta ${revPct <= -10 ? "down" : "flat"}">环比 ${revPct}%</div></div>
+      <div class="kpi-box"><div class="kpi-label">估算净毛利</div><div class="kpi-val">¥${(f.net_profit || 0).toLocaleString()}</div><div class="kpi-delta ${netPct <= -15 ? "down" : "flat"}">毛利率 ${f.gross_margin_pct}% (${netPct}%)</div></div>
+      <div class="kpi-box"><div class="kpi-label">新客首单</div><div class="kpi-val">${f.new_customer_orders} 单</div><div class="kpi-delta ${newPct <= -15 ? "down" : "flat"}">环比 ${newPct}%</div></div>
+      <div class="kpi-box"><div class="kpi-label">老客复购率</div><div class="kpi-val">${f.repeat_rate}%</div><div class="kpi-delta ${repPp <= -8 ? "down" : "flat"}">${repPp >= 0 ? "+" : ""}${repPp}pp</div></div>
+      <div class="kpi-box"><div class="kpi-label">周卡/月卡续费</div><div class="kpi-val">${f.pass_renewal_rate}%</div><div class="kpi-delta ${passPp <= -10 ? "down" : "flat"}">${passPp >= 0 ? "+" : ""}${passPp}pp</div></div>
+      <div class="kpi-box"><div class="kpi-label">综合评分</div><div class="kpi-val">${r.rating} 分</div><div class="kpi-delta ${r.negative_count >= 5 ? "down" : "flat"}">近7天差评 ${r.negative_count} 条</div></div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:16px;">
+      <div class="ev-card">
+        <div class="ev-card-title" style="margin-bottom:10px;">近 7 日营业额对比走势</div>
+        ${buildTrendSvg(f.daily_trend)}
+      </div>
+      <div class="ev-card">
+        <div class="ev-card-title" style="margin-bottom:10px;">分渠道营收与复购对照（外卖 vs 堂食/自提）</div>
+        ${chHtml}
+        <div class="funnel-rows" style="margin-top:12px;">
+          <div class="funnel-row"><span>曝光 → 进店</span><div class="bar-track"><div class="bar-fill" style="width:${f.visit_rate}%"></div></div><span>${f.visit_rate}% (前${f.prev_visit_rate}%)</span></div>
+          <div class="funnel-row"><span>进店 → 下单</span><div class="bar-track"><div class="bar-fill" style="width:${f.order_conversion_rate}%"></div></div><span>${f.order_conversion_rate}% (前${f.prev_order_conversion_rate}%)</span></div>
+          <div class="funnel-row"><span>套餐周卡核销</span><div class="bar-track"><div class="bar-fill" style="width:${f.bundle_redemption_rate}%"></div></div><span>${f.bundle_redemption_rate}% (前${f.prev_bundle_redemption_rate}%)</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="ev-card">
+        <div class="ev-card-title" style="margin-bottom:10px;">核心单品与周卡/月卡动销（7 款在售）</div>
+        <table class="clean-table">
+          <thead><tr><th>商品/卡项</th><th>单价</th><th>毛利率</th><th>近7天单量</th><th>环比</th><th>口碑</th></tr></thead>
+          <tbody>${skuRows}</tbody>
+        </table>
+      </div>
+      <div class="ev-card">
+        <div class="ev-card-head" style="margin-bottom:10px;">
+          <div class="ev-card-title">顾客评价明细（${r.rating} 分 · 差评 ${r.negative_count} 条）</div>
+          <div class="filter-pills-row">
+            <button class="filter-pill ${filterMode === "all" ? "active" : ""}" data-rev-filter="all">全部</button>
+            <button class="filter-pill ${filterMode === "negative" ? "active" : ""}" data-rev-filter="negative">仅看差评</button>
+            <button class="filter-pill ${filterMode === "positive" ? "active" : ""}" data-rev-filter="positive">仅看好评</button>
+          </div>
+        </div>
+        ${reviewsHtml || '<p style="font-size:12.5px;color:var(--text-muted);">当前筛选下暂无评价。</p>'}
+      </div>
+    </div>
+  `;
+
+  const root = document.getElementById("manual-funnel-content");
+  bindChartTooltips(root);
+  root.querySelectorAll("[data-rev-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.reviewFilter = btn.dataset.revFilter;
+      renderFunnelReviewsPage();
+    });
+  });
+  root.querySelectorAll("[data-jump-view]").forEach((btn) => {
+    btn.addEventListener("click", () => switchView(btn.dataset.jumpView));
+  });
+}
+
+function renderMarketingPage() {
+  const d = state.snapshot.data;
+  const m = d.marketing;
+  const comps = d.competitors || [];
+  const campaigns = m.campaigns || [];
+  const coupons = m.coupons || [];
+  const kols = m.kols || [];
+
+  const ctrPct = pctDiff(m.ad_ctr, m.prev_ad_ctr);
+  const netRoi = m.net_roi ?? 1.5;
+
+  const campRows = campaigns
+    .map(
+      (c) => `
+      <tr class="${c.net_roi < 1.0 ? "row-alert" : ""}">
+        <td><strong>${escapeHtml(c.name)}</strong></td>
+        <td>${escapeHtml(c.channel)}</td>
+        <td>¥${c.daily_budget}/日 · ¥${c.spend_7d}</td>
+        <td>${c.ctr}%</td>
+        <td>${c.gmv_roi} / <strong style="color:${c.net_roi < 1.0 ? "var(--red)" : "var(--accent)"};">${c.net_roi}</strong></td>
+        <td>${c.creative_age_days} 天</td>
+        <td><span class="tag-pill ${c.net_roi < 1.0 ? "red" : "green"}">${escapeHtml(c.status)}</span></td>
+      </tr>
+    `
+    )
+    .join("");
+
+  const couponRows = coupons
+    .map(
+      (cp) => `<tr><td><strong>${escapeHtml(cp.name)}</strong><br/><span style="color:var(--text-muted);font-size:11px;">${escapeHtml(cp.threshold)}</span></td><td>${cp.issued} 张</td><td>${cp.redeemed} 张</td><td><strong>${cp.redemption_rate}%</strong></td></tr>`
+    )
+    .join("");
+
+  const kolRows = kols
+    .map(
+      (k) => `<tr><td><strong>${escapeHtml(k.name)}</strong><br/><span style="color:var(--text-muted);font-size:11px;">${escapeHtml(k.tier)}</span></td><td>¥${k.fee}</td><td>${k.orders} 单 (¥${k.gmv})</td><td><span class="tag-pill blue">${escapeHtml(k.status)}</span></td></tr>`
+    )
+    .join("");
+
+  const compRows = comps
+    .map(
+      (c) => `
+      <tr class="${c.promo_active ? "row-alert" : ""}">
+        <td><strong>${escapeHtml(c.name)}</strong><br/><span style="color:var(--text-muted);font-size:11px;">距本店 ${c.distance_m}m</span></td>
+        <td>${escapeHtml(c.hero_bundle)}</td>
+        <td><strong>¥${c.price}</strong></td>
+        <td>${c.rating ?? 4.7} 分 · 月销 ${c.monthly_sales ?? 1000}+</td>
+        <td>${c.promo_active ? `<span class="tag-pill red">低价促销中</span> ` : ""}${escapeHtml(c.promo_detail)}<br/><span style="color:var(--text-muted);font-size:11px;">达人：${escapeHtml(c.kol_activity)}</span></td>
+      </tr>
+    `
+    )
+    .join("");
+
+  document.getElementById("manual-marketing-content").innerHTML = `
+    <div class="kpi-grid" style="margin-bottom:16px;">
+      <div class="kpi-box"><div class="kpi-label">7日广告总消耗</div><div class="kpi-val">¥${m.ad_spend.toLocaleString()}</div><div class="kpi-delta flat">上期 ¥${m.prev_ad_spend.toLocaleString()}</div></div>
+      <div class="kpi-box ${ctrPct <= -25 ? "hot" : ""}"><div class="kpi-label">综合点击率 CTR</div><div class="kpi-val">${m.ad_ctr}%</div><div class="kpi-delta ${ctrPct <= -20 ? "down" : "flat"}">环比 ${ctrPct}%</div></div>
+      <div class="kpi-box ${netRoi < 1.0 ? "hot" : ""}"><div class="kpi-label">GMV ROI / 净ROI</div><div class="kpi-val">${m.ad_roi} / ${netRoi}</div><div class="kpi-delta ${netRoi < 1.0 ? "down" : "flat"}">保本线 GMV ROI ${m.break_even_roi ?? 1.65}</div></div>
+      <div class="kpi-box"><div class="kpi-label">券核销 & 达人单量</div><div class="kpi-val">${m.coupon_redemption_rate}% · ${m.kol_orders}单</div><div class="kpi-delta flat">${escapeHtml(m.ad_status)}</div></div>
+    </div>
+
+    <div class="ev-card" style="margin-bottom:16px;">
+      <div class="ev-card-head">
+        <div class="ev-card-title">千川 / 本地推在投计划明细</div>
+        <span style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(m.festival_note || "")}</span>
+      </div>
+      <table class="clean-table">
+        <thead><tr><th>计划名称</th><th>渠道</th><th>预算 / 7日消耗</th><th>CTR</th><th>GMV ROI / 净ROI</th><th>素材天数</th><th>状态</th></tr></thead>
+        <tbody>${campRows}</tbody>
+      </table>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:16px;">
+      <div class="ev-card">
+        <div class="ev-card-title" style="margin-bottom:10px;">店铺活动券核销明细</div>
+        <table class="clean-table">
+          <thead><tr><th>活动券</th><th>发放</th><th>核销</th><th>核销率</th></tr></thead>
+          <tbody>${couponRows}</tbody>
+        </table>
+      </div>
+      <div class="ev-card">
+        <div class="ev-card-title" style="margin-bottom:10px;">本地探店达人合作明细</div>
+        <table class="clean-table">
+          <thead><tr><th>达人账号</th><th>坑位费</th><th>核销单量 / GMV</th><th>状态</th></tr></thead>
+          <tbody>${kolRows}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="ev-card">
+      <div class="ev-card-title" style="margin-bottom:10px;">周边 600 米轻食同行动态雷达（${comps.length} 家）</div>
+      <table class="clean-table">
+        <thead><tr><th>周边同行</th><th>主打套餐</th><th>售价</th><th>评分 / 月销</th><th>促销与达人动态</th></tr></thead>
+        <tbody>${compRows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+async function renderMcpPage() {
+  const manifest = await apiGet("/api/mcp/manifest");
+  const toolsListHtml = manifest.tools
+    .map(
+      (t) => `<div style="padding:8px 0;border-bottom:1px solid var(--border-hairline);"><strong><code>${escapeHtml(t.name)}</code></strong><div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">${escapeHtml(t.description)}</div></div>`
+    )
+    .join("");
+
+  document.getElementById("manual-mcp-content").innerHTML = `
+    <div class="grid-2">
+      <div class="ev-card">
+        <div class="ev-card-head">
+          <div class="ev-card-title">4 个标准 MCP 只读工具</div>
+          <span class="tag-pill green">JSON-RPC 2.0</span>
+        </div>
+        ${toolsListHtml}
+        <div style="margin-top:12px;">
+          <div class="kpi-label">豆包 / 外部客户端 MCP 配置</div>
+          <pre class="code-block">${escapeHtml(JSON.stringify(manifest.sample_client_config, null, 2))}</pre>
+        </div>
+      </div>
+
+      <div class="ev-card">
+        <div class="ev-card-head">
+          <div class="ev-card-title">模拟「豆包」通过 MCP 实时查询</div>
+          <span class="tag-pill blue">RPC 联调</span>
+        </div>
+        <p style="font-size:12.5px;color:var(--text-secondary);margin-bottom:12px;">向本地 MCP 网关发送真实 <code>tools/call</code> 请求，验证同一套底座服务外部 AI 客户端。</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <button class="secondary-btn mcp-test-btn" data-tool="query_ingredient_ledger" data-args='{"status_filter":"abnormal"}'>问豆包：“有临期食材吗？”</button>
+          <button class="secondary-btn mcp-test-btn" data-tool="query_business_funnel" data-args='{"date_range":"7d","channel":"all"}'>问豆包：“近7天营收咋样？”</button>
+          <button class="secondary-btn mcp-test-btn" data-tool="query_marketing_and_competitors" data-args='{"date_range":"7d","include_competitors":true}'>问豆包：“竞品降价了吗？”</button>
+        </div>
+        <pre id="mcp-rpc-output" class="code-block" style="max-height:300px;">点击上方模拟提问，查看 MCP JSON-RPC 实测响应…</pre>
+      </div>
+    </div>
+  `;
+
+  document.querySelectorAll(".mcp-test-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const out = document.getElementById("mcp-rpc-output");
+      out.textContent = "正在携带只读 Token 调用 MCP Server...";
+      const res = await fetch("/api/mcp/rpc", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer readonly_demo_token_fb001",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: Date.now(),
+          method: "tools/call",
+          params: { name: btn.dataset.tool, arguments: JSON.parse(btn.dataset.args) },
+          _client_state: buildClientState(),
+        }),
+      });
+      const resp = await res.json();
+      out.textContent = JSON.stringify(resp, null, 2);
+    });
+  });
+}
+
+// --- Judge Demo Slide-Over Drawer ---
+function openDrawer(tab) {
+  state.drawerOpen = true;
+  if (tab) state.drawerTab = tab;
+  document.getElementById("demo-drawer-overlay").classList.remove("hidden");
+  document.querySelectorAll(".drawer-tab").forEach((t) =>
+    t.classList.toggle("active", t.dataset.dtab === state.drawerTab)
+  );
+  renderDrawerBody();
+}
+
+function closeDrawer() {
+  state.drawerOpen = false;
+  document.getElementById("demo-drawer-overlay").classList.add("hidden");
+}
+
+function renderDrawerBody() {
+  const body = document.getElementById("drawer-body");
+  const snap = state.snapshot;
+  if (!snap) return;
+
+  if (state.drawerTab === "sandbox") {
+    const d = snap.data;
+    body.innerHTML = `
+      <div class="ev-card">
+        <div class="ev-card-title" style="margin-bottom:10px;">切换预设经营剧本</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          ${snap.scenarios
+            .map(
+              (s) => `
+              <button class="secondary-btn sb-preset-btn" data-sid="${s.id}" style="text-align:left;padding:9px 12px;${s.id === snap.scenario_id ? "border-color:var(--accent);color:var(--accent);font-weight:600;" : ""}">
+                <div>${escapeHtml(s.name)}</div>
+                <div style="font-size:11px;color:var(--text-muted);font-weight:400;margin-top:2px;">${escapeHtml(s.summary)}</div>
+              </button>
+            `
+            )
+            .join("")}
+        </div>
+      </div>
+
+      <div class="ev-card">
+        <div class="ev-card-title" style="margin-bottom:8px;">实时篡改底层指标（验证 AI 重判）</div>
+        <div class="sandbox-field"><span>近7天营业额</span><input id="sb-revenue" type="number" class="mac-input" value="${d.funnel.revenue}" style="width:100px;" /></div>
+        <div class="sandbox-field"><span>老客复购率 %</span><input id="sb-repeat" type="number" step="0.1" class="mac-input" value="${d.funnel.repeat_rate}" style="width:100px;" /></div>
+        <div class="sandbox-field"><span>近7天差评数</span><input id="sb-neg" type="number" class="mac-input" value="${d.reviews.negative_count}" style="width:100px;" /></div>
+        <div class="sandbox-field"><span>千川 CTR %</span><input id="sb-ctr" type="number" step="0.1" class="mac-input" value="${d.marketing.ad_ctr}" style="width:100px;" /></div>
+        <div class="sandbox-field"><span>千川 ROI</span><input id="sb-roi" type="number" step="0.05" class="mac-input" value="${d.marketing.ad_roi}" style="width:100px;" /></div>
+        <div class="sandbox-field"><span>竞品开启 ¥29.9 促销</span><input id="sb-comp-promo" type="checkbox" ${d.competitors[0]?.promo_active ? "checked" : ""} /></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+          <button id="sb-apply-btn" class="accent-btn">应用修改</button>
+          <button id="sb-fix-quality-btn" class="secondary-btn">一键修复品控与差评</button>
+        </div>
+      </div>
+    `;
+
+    body.querySelectorAll(".sb-preset-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        state.snapshot = await apiPost("/api/scenario", { scenario_id: btn.dataset.sid });
+        syncChromeUI();
+        renderCurrentView();
+        renderDrawerBody();
+        checkStaleBanner();
+        showToast("已切换剧本，点击下方「关闭并立即诊断」或「回到首页」");
+      });
+    });
+
+    body.querySelector("#sb-apply-btn").addEventListener("click", async () => {
+      const promoOn = body.querySelector("#sb-comp-promo").checked;
+      state.snapshot = await apiPost("/api/data", {
+        funnel: {
+          revenue: Number(body.querySelector("#sb-revenue").value),
+          repeat_rate: Number(body.querySelector("#sb-repeat").value),
+        },
+        reviews: { negative_count: Number(body.querySelector("#sb-neg").value) },
+        marketing: {
+          ad_ctr: Number(body.querySelector("#sb-ctr").value),
+          ad_roi: Number(body.querySelector("#sb-roi").value),
+        },
+        competitor_promo: {
+          promo_active: promoOn,
+          price: promoOn ? 29.9 : 39.0,
+          promo_detail: promoOn ? "新上线 ¥29.9 减脂套餐+免配送费" : "常规满35减3",
+        },
+      });
+      syncChromeUI();
+      renderCurrentView();
+      checkStaleBanner();
+      showToast("指标已更新，可点击下方「关闭并立即诊断」或「回到首页」");
+    });
+
+    body.querySelector("#sb-fix-quality-btn").addEventListener("click", async () => {
+      const fixedBatches = snap.data.ingredients.map((b) => ({
+        batch_id: b.batch_id,
+        remaining_hours: b.shelf_life_hours,
+        opened_at: "11-30 08:30 (新开盒)",
+      }));
+      state.snapshot = await apiPost("/api/data", {
+        ingredients: fixedBatches,
+        reviews: { rating: 4.85, negative_count: 1, clear_quality_reviews: true },
+      });
+      syncChromeUI();
+      renderDrawerBody();
+      checkStaleBanner();
+      showToast("已修复品控批次与差评，可点击「重新诊断」观察变化");
+    });
+    return;
+  }
+
+  if (state.drawerTab === "trace") {
+    const faults = snap.faults || { insufficient_data: false, failed_tools: [] };
+    const failedSet = new Set(faults.failed_tools || []);
+    const res = state.lastResponse;
+    const branchHtml = res?.branch_decision
+      ? `<div class="branch-callout" style="margin-bottom:10px;">
+           <div class="branch-callout-title">${ICONS.branch}<span>分叉决策依据（${escapeHtml(res.branch_decision.branch_type)}）</span></div>
+           <div>${escapeHtml(res.branch_decision.branch_reason)}</div>
+         </div>`
+      : "";
+    const toolsTrace = (res?.tool_calls || [])
+      .map(
+        (tc) => `
+        <div style="margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+            <strong>${escapeHtml(tc.tool)}</strong>
+            <span class="tag-pill ${tc.status === "ok" ? "green" : "red"}">${escapeHtml(tc.status)} · ${tc.latency_ms}ms</span>
+          </div>
+          <pre class="code-block">args: ${escapeHtml(JSON.stringify(tc.arguments, null, 2))}\n${escapeHtml(tc.error ? "error: " + tc.error : "data: " + JSON.stringify(tc.data).slice(0, 240) + "...")}</pre>
+        </div>
+      `
+      )
+      .join("");
+
+    body.innerHTML = `
+      <div class="ev-card">
+        <div class="ev-card-title" style="margin-bottom:8px;">Eval 故障注入开关</div>
+        <div class="sandbox-field"><span>模拟「数据不足」(缺基线)</span><input id="flt-insuff" type="checkbox" ${faults.insufficient_data ? "checked" : ""} /></div>
+        <div class="sandbox-field"><span>评价工具 503 失败</span><input id="flt-rev" type="checkbox" ${failedSet.has("query_reviews_feedback") ? "checked" : ""} /></div>
+        <div class="sandbox-field"><span>营销工具 503 失败</span><input id="flt-mkt" type="checkbox" ${failedSet.has("query_marketing_and_competitors") ? "checked" : ""} /></div>
+        <button id="flt-save-btn" class="secondary-btn" style="margin-top:10px;">应用故障开关</button>
+      </div>
+      <div class="ev-card">
+        <div class="ev-card-title" style="margin-bottom:8px;">最近一次分叉与工具调用轨迹</div>
+        ${branchHtml}
+        ${toolsTrace || '<p style="font-size:12px;color:var(--text-muted);">暂未产生对话调用记录。</p>'}
+      </div>
+    `;
+
+    body.querySelector("#flt-save-btn").addEventListener("click", async () => {
+      const failed = [];
+      if (body.querySelector("#flt-rev").checked) failed.push("query_reviews_feedback");
+      if (body.querySelector("#flt-mkt").checked) failed.push("query_marketing_and_competitors");
+      state.snapshot = await apiPost("/api/data", {
+        faults: {
+          insufficient_data: body.querySelector("#flt-insuff").checked,
+          failed_tools: failed,
+        },
+      });
+      syncChromeUI();
+      checkStaleBanner();
+      showToast("已更新故障模拟状态");
+    });
+    return;
+  }
+
+  const isDeepSeek = state.selectedEngineMode === "deepseek";
+  const hasKey = Boolean(snap.llm_status?.has_api_key);
+  const keySource = snap.llm_status?.key_source || "none";
+  const badgeText =
+    keySource === "server_env"
+      ? "环境变量已安全托管"
+      : hasKey
+      ? "当前会话已填 Key"
+      : "待填入 Key";
+  const envHint =
+    keySource === "server_env"
+      ? `<div class="teaching-cue-bar" style="margin-bottom:12px;"><span>Vercel / 服务端已通过环境变量安全托管 DEEPSEEK_API_KEY（源码与浏览器均不可见），可直接启用。</span></div>`
+      : "";
+
+  body.innerHTML = `
+    <div class="ev-card">
+      <div class="ev-card-head" style="margin-bottom:8px;">
+        <div class="ev-card-title">推理引擎与 DeepSeek API Key 接入</div>
+        <span class="tag-pill ${hasKey ? "green" : "amber"}">${badgeText}</span>
+      </div>
+      ${envHint}
+      <p style="font-size:12.5px;color:var(--text-secondary);line-height:1.6;margin-bottom:10px;">
+        默认使用「本地动态推理」（基于 2 轮线索分叉与规则算账，多位访客完全隔离）。点选下方 <strong>DeepSeek API</strong> 并保存即可切换真大模型 Function Calling。
+      </p>
+      <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:12px;">
+        接口地址：<code>https://api.deepseek.com/chat/completions</code> · 模型：<code>deepseek-chat</code>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <button class="secondary-btn m-mode-btn" data-mmode="local" style="${!isDeepSeek ? "border-color:var(--accent);color:var(--accent);font-weight:600;" : ""}">本地动态引擎</button>
+        <button class="secondary-btn m-mode-btn" data-mmode="deepseek" style="${isDeepSeek ? "border-color:var(--blue);color:var(--blue);font-weight:600;" : ""}">DeepSeek API</button>
+      </div>
+      <div class="${isDeepSeek && keySource !== "server_env" ? "" : "hidden"}">
+        <div class="kpi-label">可选：临时填入 DeepSeek API Key（仅存当前标签页内存）</div>
+        <input id="ds-key-input" type="password" class="mac-input" style="width:100%;margin-bottom:12px;" placeholder="如已在 Vercel 配置环境变量可留空；否则粘贴 sk-..." />
+      </div>
+      <button id="ds-save-btn" class="accent-btn">保存并启用配置</button>
+    </div>
+  `;
+
+  body.querySelectorAll(".m-mode-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      state.selectedEngineMode = b.dataset.mmode;
+      renderDrawerBody();
+    });
+  });
+
+  body.querySelector("#ds-save-btn").addEventListener("click", async () => {
+    const kEl = body.querySelector("#ds-key-input");
+    const k = kEl ? kEl.value.trim() : "";
+    state.clientLlmMode = state.selectedEngineMode;
+    if (k) state.clientApiKey = k;
+    state.snapshot.llm_status = await apiPost("/api/settings", {
+      mode: state.clientLlmMode,
+      api_key: state.clientApiKey,
+    });
+    syncChromeUI();
+    renderDrawerBody();
+    showToast(`已切换至：${state.snapshot.llm_status.mode === "deepseek" ? "DeepSeek API" : "本地动态引擎"}`);
+  });
+}
+
+function resetToHomeHero() {
+  closeDrawer();
+  state.history = [];
+  state.clarificationCount = 0;
+  state.lastUserPrompt = "";
+  state.lastResponse = null;
+  state.lastEvaluatedVersion = null;
+  state.revealedWidgets = [];
+  state.aiLinkedViews = new Set();
+  syncSidebarAiLinks();
+  document.getElementById("chat-messages").innerHTML = "";
+  document.getElementById("canvas-widgets").innerHTML = "";
+  switchView("assistant");
+  setAssistantMode("focus");
+  checkStaleBanner();
+}
+
+// --- Bind Events ---
+function bindEvents() {
+  document.getElementById("theme-toggle-btn").addEventListener("click", () => {
+    applyTheme(state.theme === "light" ? "dark" : "light");
+  });
+
+  document.querySelectorAll(".rail-item[data-view]").forEach((btn) => {
+    btn.addEventListener("click", () => switchView(btn.dataset.view));
+  });
+
+  document.getElementById("topbar-todo-pill").addEventListener("click", () => switchView("todos"));
+  document.getElementById("engine-mini-pill").addEventListener("click", () => openDrawer("model"));
+  document.getElementById("demo-drawer-btn").addEventListener("click", () => openDrawer("sandbox"));
+  document.getElementById("canvas-trace-btn").addEventListener("click", () => openDrawer("trace"));
+  document.getElementById("close-drawer-btn").addEventListener("click", closeDrawer);
+  document.getElementById("demo-drawer-overlay").addEventListener("click", (e) => {
+    if (e.target.id === "demo-drawer-overlay") closeDrawer();
+  });
+
+  document.querySelectorAll(".drawer-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      state.drawerTab = tab.dataset.dtab;
+      document.querySelectorAll(".drawer-tab").forEach((t) => t.classList.toggle("active", t === tab));
+      renderDrawerBody();
+    });
+  });
+
+  document.getElementById("new-chat-btn").addEventListener("click", () => {
+    resetToHomeHero();
+    showToast("已回到首页（保留当前剧本/修改后的数据）");
+  });
+
+  document.getElementById("drawer-go-home-btn").addEventListener("click", () => {
+    resetToHomeHero();
+    showToast("已回到首页，可直接使用当前数据提问");
+  });
+
+  document.getElementById("drawer-rediagnose-btn").addEventListener("click", () => {
+    const prompt = state.lastUserPrompt || "近7天全渠道生意为什么变差了？帮我排查一下";
+    closeDrawer();
+    switchView("assistant");
+    state.history = [];
+    state.clarificationCount = 0;
+    document.getElementById("chat-messages").innerHTML = "";
+    sendMessage(prompt);
+  });
+
+  document.getElementById("drawer-reset-all-btn").addEventListener("click", async () => {
+    state.snapshot = await apiPost("/api/reset", { scenario_id: "scenario_a" });
+    syncChromeUI();
+    resetToHomeHero();
+    showToast("已全部归零重置，恢复至默认剧本 A 首页");
+  });
+
+  document.querySelectorAll(".starter-pill").forEach((p) => {
+    p.addEventListener("click", () => sendMessage(p.dataset.prompt));
+  });
+
+  document.getElementById("hero-alert-pill").addEventListener("click", () => {
+    sendMessage("近7天全渠道生意为什么变差了？帮我排查一下");
+  });
+
+  document.getElementById("send-btn").addEventListener("click", () => sendMessage());
+  const chatInputEl = document.getElementById("chat-input");
+  chatInputEl.addEventListener("input", () => {
+    chatInputEl.style.height = "auto";
+    chatInputEl.style.height = `${Math.min(110, chatInputEl.scrollHeight)}px`;
+  });
+  chatInputEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+      chatInputEl.style.height = "auto";
+    }
+  });
+
+  document.getElementById("retest-last-btn").addEventListener("click", () => {
+    if (state.lastUserPrompt) sendMessage(state.lastUserPrompt);
+  });
+
+  document.querySelectorAll(".ask-module-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      switchView("assistant");
+      sendMessage(btn.dataset.prompt);
+    });
+  });
+}
+
+window.addEventListener("DOMContentLoaded", async () => {
+  injectStaticIcons();
+  applyTheme(state.theme);
+  bindEvents();
+  await loadState();
+});

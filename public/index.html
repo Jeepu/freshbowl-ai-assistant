@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>青禾轻食 FreshBowl · 智能经营工作台</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="desktop-frame">
+    <div class="mac-window">
+      <!-- macOS Glass Titlebar -->
+      <header class="mac-titlebar">
+        <div class="titlebar-left">
+          <div class="traffic-lights" aria-hidden="true">
+            <span class="tl red"></span>
+            <span class="tl yellow"></span>
+            <span class="tl green"></span>
+          </div>
+          <div class="brand-lockup">
+            <span class="brand-mark" id="brand-icon-slot"></span>
+            <span class="brand-name">青禾轻食 FreshBowl</span>
+            <span class="brand-branch">国贸写字楼店</span>
+          </div>
+        </div>
+
+        <div class="titlebar-center">
+          <button id="topbar-todo-pill" class="todo-status-pill hidden" title="查看已固定的持续追踪事项">
+            <span class="todo-dot"></span>
+            <span id="topbar-todo-text">0 项经营追踪中</span>
+          </button>
+          <div id="topbar-live-pill" class="store-live-pill">
+            <span class="live-dot"></span>
+            <span id="store-pulse-text">营业中 · 门店数据实时同步</span>
+          </div>
+        </div>
+
+        <div class="titlebar-right">
+          <button id="theme-toggle-btn" class="glass-icon-btn" title="切换浅色 / 深色毛玻璃外观">
+            <span id="theme-icon-slot"></span>
+            <span id="theme-label">浅色</span>
+          </button>
+          <button id="new-chat-btn" class="glass-btn" title="清空当前对话并返回首页">
+            <span id="new-chat-icon"></span>
+            <span>回到首页</span>
+          </button>
+          <button id="demo-drawer-btn" class="glass-btn subtle" title="打开评委演示与数据控制台">
+            <span id="demo-icon-slot"></span>
+            <span>演示控制台</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Workspace Body -->
+      <div class="workspace-body">
+        <!-- Left 206px macOS Vibrancy Grouped Sidebar -->
+        <aside class="vibrancy-sidebar">
+          <nav class="sidebar-nav">
+            <div class="sidebar-group">
+              <div class="sidebar-group-label">工作台</div>
+              <button class="rail-item active" data-view="assistant" title="回到首页 / AI 经营助理">
+                <span class="rail-left">
+                  <span class="rail-svg" data-svg="sparkles"></span>
+                  <span class="rail-text">首页 · AI 助理</span>
+                </span>
+              </button>
+              <button class="rail-item" data-view="todos" title="持续追踪 Todo">
+                <span class="rail-left">
+                  <span class="rail-svg" data-svg="pin"></span>
+                  <span class="rail-text">持续追踪</span>
+                </span>
+                <span class="rail-badge blue hidden" id="badge-todos">0</span>
+              </button>
+            </div>
+
+            <div class="sidebar-group">
+              <div class="sidebar-group-label">门店经营</div>
+              <button class="rail-item" data-view="ingredients" title="生意前 · 品控台账">
+                <span class="rail-left">
+                  <span class="rail-svg" data-svg="leaf"></span>
+                  <span class="rail-text">品控台账</span>
+                </span>
+                <span class="rail-right">
+                  <span class="ai-link-tag hidden" data-ai-tag="ingredients">AI关联</span>
+                  <span class="rail-badge red hidden" id="badge-ingredients">0</span>
+                </span>
+              </button>
+              <button class="rail-item" data-view="funnel_reviews" title="生意中 · 经营与口碑">
+                <span class="rail-left">
+                  <span class="rail-svg" data-svg="chart"></span>
+                  <span class="rail-text">经营口碑</span>
+                </span>
+                <span class="rail-right">
+                  <span class="ai-link-tag hidden" data-ai-tag="funnel_reviews">AI关联</span>
+                </span>
+              </button>
+              <button class="rail-item" data-view="marketing" title="营销中心与竞品">
+                <span class="rail-left">
+                  <span class="rail-svg" data-svg="megaphone"></span>
+                  <span class="rail-text">营销竞品</span>
+                </span>
+                <span class="rail-right">
+                  <span class="ai-link-tag hidden" data-ai-tag="marketing">AI关联</span>
+                </span>
+              </button>
+            </div>
+
+            <div class="sidebar-group">
+              <div class="sidebar-group-label">生态</div>
+              <button class="rail-item" data-view="mcp" title="开放 MCP 生态">
+                <span class="rail-left">
+                  <span class="rail-svg" data-svg="plug"></span>
+                  <span class="rail-text">MCP 开放</span>
+                </span>
+              </button>
+            </div>
+          </nav>
+
+          <div class="sidebar-bottom">
+            <button class="engine-mini-pill" id="engine-mini-pill" title="当前推理引擎状态（点击配置）">
+              <span class="engine-dot local" id="engine-led"></span>
+              <span id="engine-short-label">本地动态引擎</span>
+            </button>
+          </div>
+        </aside>
+
+        <!-- Main Stage -->
+        <main class="stage">
+          <!-- VIEW 1: AI ASSISTANT (Focus Hero <-> Progressive Split Canvas) -->
+          <section id="view-assistant" class="stage-view active">
+            <div id="assistant-shell" class="assistant-shell mode-focus">
+              <!-- Chat Column -->
+              <div class="chat-pane">
+                <!-- Focus Mode Hero -->
+                <div class="focus-hero" id="focus-hero">
+                  <button class="pulse-glass-pill" id="hero-alert-pill">
+                    <span class="pulse-ring"></span>
+                    <span id="hero-alert-text">今日门店经营脉搏检测完毕 · 点击发起诊断</span>
+                  </button>
+                  <h1 class="hero-title">早安，主理人。想看哪块经营情况？</h1>
+                  <p class="hero-subtitle">
+                    已实时连接门店漏斗、顾客口碑、品控台账与投流竞品。<br />直接用口语提问，系统会按线索分叉取数并逐步展开证据。
+                  </p>
+                </div>
+
+                <!-- Messages Stream -->
+                <div class="chat-messages" id="chat-messages"></div>
+
+                <!-- Natural Merchant Starter Prompts (Focus Mode) -->
+                <div class="starter-prompts" id="starter-prompts">
+                  <button class="starter-pill" data-prompt="最近生意变差了">
+                    <span class="starter-dot"></span>
+                    <span>最近生意变差了</span>
+                  </button>
+                  <button class="starter-pill" data-prompt="近7天全渠道生意为什么变差了？帮我排查一下">
+                    <span class="starter-dot"></span>
+                    <span>近7天全渠道生意为什么变差了？</span>
+                  </button>
+                  <button class="starter-pill" data-prompt="招牌牛油果鸡胸碗和周卡最近怎么卖不动了？">
+                    <span class="starter-dot"></span>
+                    <span>牛油果鸡胸碗和周卡为啥卖不动？</span>
+                  </button>
+                </div>
+
+                <!-- Pinned Todo Quick Dock on Home -->
+                <div id="home-todo-dock" class="home-todo-dock hidden"></div>
+
+                <!-- Floating Glass Input Bar -->
+                <div class="chat-input-wrap">
+                  <div class="chat-input-box">
+                    <textarea
+                      id="chat-input"
+                      rows="1"
+                      placeholder="问我经营问题，例如：最近生意变差了 / 查临期食材…"
+                    ></textarea>
+                    <button id="send-btn" class="send-btn" title="发送 (Enter)">
+                      <span id="send-icon-slot"></span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right Dynamic Evidence Canvas -->
+              <div class="evidence-canvas" id="evidence-canvas">
+                <div class="canvas-topbar">
+                  <div class="canvas-title-wrap">
+                    <span class="canvas-title">经营证据工作台</span>
+                    <span class="canvas-subtitle" id="canvas-subtitle">按诊断进度动态展开</span>
+                  </div>
+                  <div class="canvas-actions">
+                    <button id="canvas-trace-btn" class="glass-chip-btn">
+                      <span data-svg-inline="terminal"></span>
+                      <span>调用轨迹</span>
+                      <span class="count-tag" id="trace-count-badge">0</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Stale Data Banner -->
+                <div id="stale-data-banner" class="stale-banner hidden">
+                  <span>门店底层数据已更新，当前结论基于先前数据生成</span>
+                  <button id="retest-last-btn" class="retest-btn">用最新数据重新诊断</button>
+                </div>
+
+                <!-- Progressive Cards Container -->
+                <div id="canvas-widgets" class="canvas-widgets"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- VIEW 2: PINNED TODO TRACKER -->
+          <section id="view-todos" class="stage-view">
+            <div class="manual-page">
+              <div class="manual-header">
+                <div>
+                  <h2>持续追踪 · 经营改善 Todo</h2>
+                  <p>由 AI 诊断结论固定而来的重点跟进项。每张卡片实时同步最新门店数据，便于验证改进动作是否真正见效。</p>
+                </div>
+              </div>
+              <div id="todos-view-content"></div>
+            </div>
+          </section>
+
+          <!-- VIEW 3: INGREDIENTS LEDGER -->
+          <section id="view-ingredients" class="stage-view">
+            <div class="manual-page">
+              <div class="manual-header">
+                <div>
+                  <h2>生意前 · 品控与原料开盒台账</h2>
+                  <p>开店前记录生鲜开盒时间、保质期与进货供应商。超时或临期批次将自动联动 AI 差评溯源。</p>
+                </div>
+                <button class="accent-btn ask-module-btn" data-prompt="帮我检查一下目前品控台账里有没有临期或超时食材，关联了哪些菜品？">
+                  让 AI 排查品控台账
+                </button>
+              </div>
+              <div id="manual-ingredients-content"></div>
+            </div>
+          </section>
+
+          <!-- VIEW 4: FUNNEL & REVIEWS -->
+          <section id="view-funnel_reviews" class="stage-view">
+            <div class="manual-page">
+              <div class="manual-header">
+                <div>
+                  <h2>生意中 · 经营漏斗、周卡资产与顾客评价</h2>
+                  <p>实时观测核心单品动销、周卡/月卡留存复购以及近期顾客评价明细。</p>
+                </div>
+                <button class="accent-btn ask-module-btn" data-prompt="近7天全渠道经营漏斗和差评口碑具体卡在哪个环节？">
+                  让 AI 解读漏斗与口碑
+                </button>
+              </div>
+              <div id="manual-funnel-content"></div>
+            </div>
+          </section>
+
+          <!-- VIEW 5: MARKETING & COMPETITORS -->
+          <section id="view-marketing" class="stage-view">
+            <div class="manual-page">
+              <div class="manual-header">
+                <div>
+                  <h2>营销推手与周边同行参考</h2>
+                  <p>千川投放效率、优惠券与达人核销，以及周边 500 米竞品最新套餐价格动态。</p>
+                </div>
+                <button class="accent-btn ask-module-btn" data-prompt="近7天千川投流、达人合作和周边竞品对我们生意有影响吗？">
+                  让 AI 诊断投流与竞品
+                </button>
+              </div>
+              <div id="manual-marketing-content"></div>
+            </div>
+          </section>
+
+          <!-- VIEW 6: OPEN MCP ECOSYSTEM -->
+          <section id="view-mcp" class="stage-view">
+            <div class="manual-page">
+              <div class="manual-header">
+                <div>
+                  <h2>开放 MCP 生态 · 一套工具底座，兼容豆包等外部客户端</h2>
+                  <p>外出备货或不在电脑旁时，可在手机端豆包挂载标准只读 MCP 工具，随时语音查询同一份门店数据。</p>
+                </div>
+              </div>
+              <div id="manual-mcp-content"></div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- Discreet Judge Demo Inspector Slide-Over Drawer -->
+  <div id="demo-drawer-overlay" class="drawer-overlay hidden">
+    <aside class="demo-drawer" id="demo-drawer">
+      <div class="drawer-head">
+        <div>
+          <h3>演示与评测控制台</h3>
+          <p>供赛题演示：剧本切换 · 改数重判 · 工具轨迹 · 模型切换</p>
+        </div>
+        <button id="close-drawer-btn" class="icon-close-btn" title="关闭">
+          <span id="close-drawer-icon"></span>
+        </button>
+      </div>
+
+      <div class="drawer-tabs">
+        <button class="drawer-tab active" data-dtab="sandbox">剧本与改数</button>
+        <button class="drawer-tab" data-dtab="trace">调用轨迹与故障</button>
+        <button class="drawer-tab" data-dtab="model">DeepSeek 模型</button>
+      </div>
+
+      <div class="drawer-body" id="drawer-body"></div>
+
+      <div class="drawer-footer">
+        <button id="drawer-rediagnose-btn" class="accent-btn" style="flex:1;">关闭并立即诊断</button>
+        <button id="drawer-go-home-btn" class="secondary-btn">回到首页</button>
+        <button id="drawer-reset-all-btn" class="danger-ghost-btn" title="还原默认剧本A、清空Todo与故障开关并回到首页">全部归零</button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- macOS HUD Toast -->
+  <div id="hud-toast" class="hud-toast hidden"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

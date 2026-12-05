@@ -1,0 +1,876 @@
+"""5-Node Agent Pipeline supporting 2-Round Clue-Driven Branching, SSE Streaming, and DeepSeek FC."""
+
+import json
+import re
+import threading
+import time
+from typing import Any, Dict, Iterator, List, Optional, Tuple
+import urllib.error
+import urllib.request
+
+import rules
+from store_data import StoreDatabase
+import tools
+
+
+TOOL_LABELS: Dict[str, str] = {
+    "query_business_funnel": "拉取门店经营漏斗与单品大盘",
+    "query_reviews_feedback": "检索顾客评价与差评语义聚类",
+    "query_ingredient_ledger": "核查品控开盒台账与效期批次",
+    "query_marketing_and_competitors": "拉取千川投流与周边竞品动态",
+}
+
+
+def _execute_with_lock(
+    db: StoreDatabase,
+    tool_name: str,
+    arguments: Dict[str, Any],
+    lock: Optional[threading.Lock] = None,
+) -> Dict[str, Any]:
+    if lock is not None:
+        with lock:
+            return tools.execute_tool(db, tool_name, arguments)
+    return tools.execute_tool(db, tool_name, arguments)
+
+
+def _split_natural_chunks(text: str) -> List[str]:
+    """Split text into natural phrase/punctuation chunks for smooth SSE streaming."""
+    if not text:
+        return []
+    tokens = re.split(r"([，。！？；：\n]+)", text)
+    chunks: List[str] = []
+    buf = ""
+    for tok in tokens:
+        if not tok:
+            continue
+        buf += tok
+        if len(buf) >= 12 or tok.endswith("\n") or any(p in tok for p in "。！？；"):
+            chunks.append(buf)
+            buf = ""
+    if buf:
+        chunks.append(buf)
+    return chunks
+
+
+def _synthesize_what_if_replace(computed: Dict[str, Any]) -> str:
+    ing = computed.get("ingredients", {})
+    rev = computed.get("reviews", {})
+    fun = computed.get("funnel", {})
+    batches = ing.get("batches", [])
+    expired = ing.get("expired", [])
+    expiring = ing.get("expiring", [])
+
+    lines: List[str] = []
+    if not expired and not expiring:
+        lines.append("### 推演结论：当前台账全部批次已处于新鲜期")
+        lines.append(
+            f"- **品控状态**：台账中 {ing.get('total', len(batches))} 批食材均在安全效期内，已无超时或临期风险。"
+        )
+        if rev:
+            lines.append(
+                f"- **后续恢复节奏**：当前近7天评分 **{rev.get('rating')}** 分（差评 **{rev.get('negative_count')}** 条），"
+                "建议配合老客回访或致歉换购券加速稀释历史差评，后续 3–5 天复购将逐步回暖。"
+            )
+        return "\n".join(lines)
+
+    abn_names = [
+        f"「{b['name']}」（{b['batch_id']} / {b.get('supplier', '未登记供应商')}，{'已超时 ' + str(abs(b['remaining_hours'])) + 'h' if b['status'] == 'expired' else '仅剩 ' + str(b['remaining_hours']) + 'h'}）"
+        for b in (expired + expiring)
+    ]
+    linked = sorted({sku for b in (expired + expiring) for sku in b.get("linked_skus", [])})
+    linked_str = "、".join([f"「{s}」" for s in linked]) or "相关主力轻食碗"
+
+    lines.append("### 换新批次后的影响推演（基于当前门店实时数据）")
+    lines.append(f"- **立即生效**：下架并更换 {'、'.join(abn_names)} 后，{linked_str} 的口感与氧化隐患会即刻消除，品控台账异常清零。")
+    if rev:
+        lines.append(
+            f"- **差评止血**：近7天累计 **{rev.get('negative_count')} 条**差评（评分跌至 **{rev.get('rating')}**），换新后可直接阻断同因品质差评继续新增。"
+        )
+    if fun:
+        lines.append(
+            f"- **复购与周卡挽回**：目前老客复购率为 **{fun.get('repeat_rate')}%**（较上期 {fun.get('repeat_rate_pp'):+}pp）、"
+            f"周卡续费率为 **{fun.get('pass_renewal_rate')}%**（较上期 {fun.get('pass_renewal_pp'):+}pp）。"
+            "仅靠换批次能止损未来订单，建议同步批准下方的**「8元致歉换购券」**触达受损周卡老客，加速把续费拉回常态。"
+        )
+    lines.append("- **预期边界**：历史已生成的差评和 7 天累计评分不会瞬间清零，需随未来 3–5 天新鲜出餐评价逐步修复。")
+    return "\n".join(lines)
+
+
+def _synthesize_sku_specific(
+    slots: Dict[str, Any],
+    computed: Dict[str, Any],
+    user_message: str,
+) -> str:
+    skus = computed.get("skus", [])
+    sku_focus = slots.get("sku_focus", "")
+    matched_sku: Optional[Dict[str, Any]] = None
+    for s in skus:
+        if (sku_focus and sku_focus in s["name"]) or any(w in s["name"] for w in ["三文鱼", "牛油果", "周卡"] if w in user_message):
+            matched_sku = s
+            break
+    if not matched_sku and skus:
+        matched_sku = skus[0]
+
+    if not matched_sku:
+        return "暂未检索到对应单品销量明细，请先展开漏斗数据核对。"
+
+    name = matched_sku["name"]
+    pct = matched_sku["pct"]
+    orders = matched_sku["orders"]
+    prev_orders = matched_sku["prev_orders"]
+    rev_amt = matched_sku.get("revenue", 0)
+    price = matched_sku.get("unit_price", 0)
+
+    ing = computed.get("ingredients", {})
+    batches = ing.get("batches", [])
+    linked_batches = [
+        b for b in batches
+        if any(sku in name or name in sku for sku in b.get("linked_skus", []))
+        or ("三文鱼" in name and "三文鱼" in b["name"])
+        or ("牛油果" in name and "牛油果" in b["name"])
+        or ("鸡胸" in name and "鸡胸" in b["name"])
+    ]
+    rev = computed.get("reviews", {})
+    matched_reviews = rev.get("matched_items") or []
+
+    lines: List[str] = []
+    if pct is not None and pct > -10.0:
+        lines.append(f"### 单品诊断：「{name}」当前表现稳健，未受明显拖累")
+    else:
+        lines.append(f"### 单品诊断：「{name}」近7天销量明显下滑（{pct:+}%）")
+
+    lines.append(
+        f"- **动销数据**：近7天售出 **{orders} 单**（上期 {prev_orders} 单，环比 **{pct:+}%**），"
+        f"贡献营收 **¥{rev_amt:,}**，单价 ¥{price}。"
+    )
+
+    if linked_batches:
+        b_desc = []
+        for b in linked_batches:
+            st = (
+                f"已超时 {abs(b['remaining_hours'])}h"
+                if b["status"] == "expired"
+                else f"临期仅剩 {b['remaining_hours']}h"
+                if b["status"] == "expiring"
+                else f"新鲜（剩余 {b['remaining_hours']}h）"
+            )
+            sup = f"，供应商 {b['supplier']}" if b.get("supplier") else ""
+            b_desc.append(f"{b['name']}（{b['batch_id']}{sup}，{st}）")
+        lines.append(f"- **关联原料批次**：{'；'.join(b_desc)}。")
+
+    if rev:
+        if "三文鱼" in name:
+            sal_bad = [r for r in matched_reviews if r.get("rating", 5) <= 2]
+            if not sal_bad:
+                lines.append("- **口碑核验**：近7天未检出针对「三文鱼」的品质差评，口感口碑健康。")
+            else:
+                lines.append(f"- **口碑核验**：检出 {len(sal_bad)} 条三文鱼相关低分评价，需关注出餐细节。")
+        else:
+            lines.append(f"- **口碑核验**：关联评论区共 {rev.get('negative_count', 0)} 条差评，门店当前评分 {rev.get('rating')} 分。")
+
+    if pct is not None and pct > -10.0:
+        lines.append(f"- **经营建议**：可把「{name}」作为近期稳住复购与周卡核销的优先推荐单品。")
+    return "\n".join(lines)
+
+
+def _synthesize_channel_compare(computed: Dict[str, Any]) -> str:
+    channels = computed.get("channels", {})
+    deliv = channels.get("delivery")
+    dine = channels.get("dine_in")
+    if not deliv or not dine:
+        return "暂未获取到完整的分渠道对比数据。"
+
+    d_pct = deliv["revenue_pct"]
+    i_pct = dine["revenue_pct"]
+    gap_pp = round((d_pct or 0) - (i_pct or 0), 1)
+
+    lines = ["### 渠道对比：外卖与堂食/自提表现拆解"]
+    lines.append(
+        f"- **外卖（美团/饿了么）**：近7天营收 **¥{deliv['revenue']:,}**（上期 ¥{deliv['prev_revenue']:,}，环比 **{d_pct:+}%**），"
+        f"订单 **{deliv['orders']} 单**（上期 {deliv['prev_orders']} 单），老客复购 **{deliv['repeat_rate']}%**（{deliv['repeat_pp']:+}pp）。"
+    )
+    lines.append(
+        f"- **堂食 / 自提**：近7天营收 **¥{dine['revenue']:,}**（上期 ¥{dine['prev_revenue']:,}，环比 **{i_pct:+}%**），"
+        f"订单 **{dine['orders']} 单**（上期 {dine['prev_orders']} 单），老客复购 **{dine['repeat_rate']}%**（{dine['repeat_pp']:+}pp）。"
+    )
+
+    if gap_pp <= -3.0:
+        lines.append(
+            f"- **差异定位**：外卖渠道环比跌幅比堂食深 **{abs(gap_pp)} 个百分点**，是本次大盘下行的主要放大器。"
+        )
+    elif gap_pp >= 3.0:
+        lines.append(f"- **差异定位**：堂食/自提跌幅深于外卖 {gap_pp} 个百分点，需关注写字楼到店客流。")
+    else:
+        lines.append("- **差异定位**：外卖与堂食环比波动幅度接近，属于全店同步受影响。")
+
+    rev = computed.get("reviews", {})
+    items = rev.get("items", [])
+    if items:
+        deliv_rev = sum(1 for r in items if "外卖" in r.get("channel", ""))
+        dine_rev = sum(1 for r in items if "堂食" in r.get("channel", ""))
+        lines.append(f"- **口碑分布**：当前差评样本中外卖占 **{deliv_rev} 条**、堂食占 **{dine_rev} 条**。")
+
+    return "\n".join(lines)
+
+
+def _synthesize_batch_detail(computed: Dict[str, Any], user_message: str) -> str:
+    ing = computed.get("ingredients", {})
+    batches = ing.get("batches", [])
+    if not batches:
+        return "品控台账暂无批次记录。"
+
+    abnormal = [b for b in batches if b["status"] in ("expired", "expiring")]
+    lines: List[str] = []
+    if abnormal:
+        top = abnormal[0]
+        lines.append(
+            f"### 品控批次溯源：已定位「{top['name']}」异常批次 `{top['batch_id']}`"
+        )
+        for b in abnormal:
+            state_txt = (
+                f"已超时 **{abs(b['remaining_hours'])} 小时**（过期）"
+                if b["status"] == "expired"
+                else f"临期仅剩 **{b['remaining_hours']} 小时**"
+            )
+            sup = f"供应商 **{b['supplier']}**，" if b.get("supplier") else ""
+            lines.append(
+                f"- **{b['name']}（`{b['batch_id']}`）**：{sup}开盒时间 `{b['opened_at']}`，保质期 {b['shelf_life_hours']}h，当前 {state_txt}；"
+                f"关联菜品：{'、'.join(b.get('linked_skus', []))}。"
+            )
+        normal = [b for b in batches if b["status"] == "normal"]
+        if normal:
+            n_str = "、".join([f"{b['name']}（{b['batch_id']}，剩余 {b['remaining_hours']}h）" for b in normal])
+            lines.append(f"- **其余正常批次**：{n_str}。")
+        lines.append("- **源头建议**：如同一供应商近期连续出现口感/保鲜异常，可在「品控台账」核对进货记录，考虑更换供应商或缩减单次拆盒量。")
+    else:
+        lines.append("### 品控批次核查：当前全部批次均在新鲜安全期内")
+        for b in batches:
+            lines.append(
+                f"- **{b['name']}（`{b['batch_id']}`）**：开盒 `{b['opened_at']}`，剩余 **{b['remaining_hours']}h**（正常）。"
+            )
+
+    rev = computed.get("reviews", {})
+    if rev and rev.get("negative_count", 0) > 0:
+        lines.append(
+            f"- **关联口碑**：评论区近期有 **{rev['negative_count']} 条**差评，可点下方按钮或右侧卡片一键更换新批次。"
+        )
+    return "\n".join(lines)
+
+
+def _synthesize_competitor_detail(computed: Dict[str, Any], user_message: str) -> str:
+    comps = computed.get("competitors", [])
+    mkt = computed.get("marketing", {})
+    fun = computed.get("funnel", {})
+    if not comps:
+        return "暂未获取到周边竞品监控数据。"
+
+    target = comps[0]
+    for c in comps:
+        if any(seg in user_message for seg in [c["name"][:4], "轻氧", "绿洲", "元气"]):
+            if c["name"][:2] in user_message:
+                target = c
+                break
+
+    lines: List[str] = []
+    if target.get("promo_active"):
+        lines.append(f"### 竞品异动：「{target['name']}」正在低价促销截流（¥{target['price']}）")
+    else:
+        lines.append(f"### 竞品排查：「{target['name']}」近期价格与投放平稳，非本次下滑主因")
+
+    lines.append(
+        f"- **竞品详情**：距离本店 **{target['distance_m']} 米**，主打「{target['hero_bundle']}」售价 **¥{target['price']}**；"
+        f"促销动态：{target['promo_detail']}；达人动作：{target['kol_activity']}。"
+    )
+    if mkt:
+        lines.append(
+            f"- **本店投流对照**：千川 CTR **{mkt['ad_ctr']}%**（上期 {mkt['prev_ad_ctr']}%），"
+            f"ROI **{mkt['ad_roi']}**（上期 {mkt['prev_ad_roi']}），达人核销 {mkt['kol_orders']} 单（上期 {mkt['prev_kol_orders']} 单）。"
+        )
+    if fun:
+        lines.append(
+            f"- **进店与新客表现**：曝光进店率 **{fun['visit_rate']}%**（{fun['visit_rate_pp']:+}pp），"
+            f"新客订单 **{fun['new_customer_orders']} 单**（{fun['new_orders_pct']:+}%）。"
+        )
+    return "\n".join(lines)
+
+
+def _synthesize_local_reply(
+    slots: Dict[str, Any],
+    verdict: Dict[str, Any],
+    tool_results: Dict[str, Dict[str, Any]],
+    user_message: str = "",
+    branch_decision: Optional[Dict[str, Any]] = None,
+) -> str:
+    """Crisp, executive, tailored diagnosis grounded strictly in live tool results (zero emoji)."""
+    if slots.get("intent") == "out_of_scope":
+        return (
+            "我是「青禾轻食 FreshBowl」的 AI 经营助手，目前专注于门店经营诊断、品控批次溯源、"
+            "评价分析以及营销/竞品归因。\n\n你可以问我：**“近7天全渠道生意为什么变差了？”**"
+        )
+
+    computed = verdict.get("computed", {})
+    gaps = verdict.get("data_gaps", [])
+    qfocus = slots.get("question_focus", "general")
+
+    # Handle tailored free-form follow-up topics when required data is present without fatal gaps
+    if not (gaps and "funnel" not in computed and qfocus not in ("batch_detail", "competitor_detail", "what_if_replace")):
+        if qfocus == "what_if_replace" and "ingredients" in computed:
+            return _synthesize_what_if_replace(computed)
+        if qfocus == "sku_specific" and "skus" in computed:
+            return _synthesize_sku_specific(slots, computed, user_message)
+        if qfocus == "channel_compare" and "channels" in computed:
+            return _synthesize_channel_compare(computed)
+        if qfocus == "batch_detail" and "ingredients" in computed:
+            return _synthesize_batch_detail(computed, user_message)
+        if qfocus == "competitor_detail" and "competitors" in computed:
+            return _synthesize_competitor_detail(computed, user_message)
+
+    lines: List[str] = []
+    anomalies = verdict.get("anomalies", [])
+    healthy = verdict.get("healthy_dimensions", [])
+    causes = verdict.get("primary_causes", [])
+
+    if gaps and "funnel" not in computed and len(computed) == 0:
+        lines.append("### 核心判断：关键数据样本不足或工具异常，暂不做武断归因")
+    elif causes:
+        lines.append(f"### 核心判断：{causes[0]}")
+    else:
+        lines.append("### 核心判断：已完成跨模块经营体检")
+
+    f = computed.get("funnel")
+    if f:
+        net_p = f.get("net_profit", 0)
+        gm = f.get("gross_margin_pct", 62.0)
+        waste = f.get("ingredient_waste_cost", 420)
+        lines.append(
+            f"- **大盘与净毛利**：近7天营收 **¥{f['revenue']:,}**（较上期 **{f['revenue_pct']:+}%**），"
+            f"毛利率 **{gm}%**、食材损耗 ¥{waste:,}，估算净毛利 **¥{net_p:,}**（较上期 {f.get('net_profit_pct', 0):+}%）。"
+        )
+        lines.append(
+            f"- **漏斗定位**：新客 **{f['new_customer_orders']} 单**（{f['new_orders_pct']:+}%），"
+            f"老客复购 **{f['repeat_rate']}%**（{f['repeat_rate_pp']:+}pp），"
+            f"周卡续费 **{f['pass_renewal_rate']}%**（{f['pass_renewal_pp']:+}pp）。"
+        )
+
+    sku_drops = computed.get("sku_drops", [])
+    if sku_drops:
+        sku_str = "、".join([f"「{s['name']}」({s['pct']:+}%)" for s in sku_drops])
+        lines.append(f"- **拖累单品**：{sku_str} 下滑最集中。")
+
+    crit = [a for a in anomalies if a["code"] != "revenue_drop"]
+    if crit:
+        lines.append("\n**关键归因摘要**")
+        for a in crit[:3]:
+            lines.append(f"- **{a['title']}** — {a['detail']}")
+
+    if healthy:
+        lines.append(f"\n**已排除项**：{healthy[0]}" + (f"；{healthy[1]}" if len(healthy) > 1 else "") + "。")
+
+    if gaps:
+        lines.append("\n### 数据缺口与工具异常（未脑补）")
+        for g in gaps:
+            lines.append(f"- {g}")
+
+    return "\n".join(lines)
+
+
+def _call_deepseek_chat(
+    api_key: str,
+    messages: List[Dict[str, Any]],
+    tool_schemas: Optional[List[Dict[str, Any]]] = None,
+    base_url: str = "https://api.deepseek.com/chat/completions",
+    model: str = "deepseek-chat",
+) -> Dict[str, Any]:
+    payload: Dict[str, Any] = {
+        "model": model,
+        "messages": messages,
+        "temperature": 0.2,
+    }
+    if tool_schemas:
+        payload["tools"] = tool_schemas
+        payload["tool_choice"] = "auto"
+
+    req = urllib.request.Request(
+        base_url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=35) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _run_deepseek_reasoning_stream(
+    db: StoreDatabase,
+    user_message: str,
+    history: List[Dict[str, Any]],
+    slots: Dict[str, Any],
+    api_key: str,
+    lock: Optional[threading.Lock] = None,
+) -> Iterator[Tuple[str, Dict[str, Any]]]:
+    """Run real DeepSeek Function Calling loop and yield structured SSE events + final result."""
+    system_prompt = (
+        "你是「青禾轻食 FreshBowl」的 AI 经营助手。请用克制、干练、商家听得懂的语言总结核心结论，禁止使用任何 Emoji。\n"
+        "规则底线：\n"
+        "1. 严禁编造任何未从工具获取的数字、差评或原料批次；\n"
+        "2. 若某个工具返回 error 或 insufficient_data，必须如实说明该维度缺失；\n"
+        "3. 篇幅控制在 200 字以内（核心结论 + 关键数据定位 + 已排除项），因为系统会在下方自动挂载可执行动作卡和展开按钮。"
+    )
+
+    messages: List[Dict[str, Any]] = [{"role": "system", "content": system_prompt}]
+    for h in history[-6:]:
+        if h.get("role") in ("user", "assistant") and h.get("content"):
+            messages.append({"role": h["role"], "content": h["content"]})
+
+    user_with_slots = f"{user_message}\n[系统已识别口径: date_range={slots['date_range']}, channel={slots['channel']}, segment={slots['segment']}]"
+    messages.append({"role": "user", "content": user_with_slots})
+
+    tool_calls_log: List[Dict[str, Any]] = []
+    tool_results_map: Dict[str, Dict[str, Any]] = {}
+    final_text = ""
+
+    for round_idx in range(1, 5):
+        resp = _call_deepseek_chat(api_key, messages, tools.TOOL_SCHEMAS)
+        choice = resp["choices"][0]["message"]
+        tcalls = choice.get("tool_calls") or []
+
+        if not tcalls:
+            # Ensure deterministic Node 4 rule verification runs BEFORE final text if tools were called
+            if tool_results_map and round_idx > 1:
+                verdict_pre = rules.evaluate_findings(tool_results_map, slots)
+                guard_msg = {
+                    "role": "system",
+                    "content": (
+                        "【Node 4 固定规则精确算账与熔断校验摘要，最终回复必须严格遵守以下精确数字与数据缺口，严禁自行篡改】\n"
+                        + json.dumps(
+                            {
+                                "anomalies": verdict_pre.get("anomalies", []),
+                                "healthy_dimensions": verdict_pre.get("healthy_dimensions", []),
+                                "data_gaps": verdict_pre.get("data_gaps", []),
+                                "primary_causes": verdict_pre.get("primary_causes", []),
+                            },
+                            ensure_ascii=False,
+                        )
+                    ),
+                }
+                messages.append(guard_msg)
+                resp_checked = _call_deepseek_chat(api_key, messages, None)
+                final_text = resp_checked["choices"][0]["message"].get("content") or choice.get("content") or ""
+            else:
+                final_text = choice.get("content") or ""
+            break
+
+        messages.append(choice)
+        if round_idx == 2:
+            yield (
+                "branch_decision",
+                {
+                    "round": 1,
+                    "branch_type": "deepseek_fc",
+                    "branch_reason": "DeepSeek 模型根据首轮工具回传线索，发起第 2 轮定向补充取数。",
+                    "next_tools": [tc["function"]["name"] for tc in tcalls],
+                    "skipped_tools": [],
+                    "skipped_reason": "",
+                },
+            )
+        hit_critical_gap = False
+        for tc in tcalls:
+            fn_name = tc["function"]["name"]
+            try:
+                fn_args = json.loads(tc["function"].get("arguments") or "{}")
+            except json.JSONDecodeError:
+                fn_args = {}
+            yield (
+                "tool_start",
+                {
+                    "round": round_idx,
+                    "tool": fn_name,
+                    "arguments": fn_args,
+                    "label": TOOL_LABELS.get(fn_name, fn_name),
+                },
+            )
+            res = _execute_with_lock(db, fn_name, fn_args, lock=lock)
+            tool_calls_log.append(res)
+            tool_results_map[fn_name] = res
+            if res.get("status") == "insufficient_data" and fn_name == "query_business_funnel":
+                hit_critical_gap = True
+            partial_widgets = ["funnel"] if fn_name == "query_business_funnel" and res.get("status") == "ok" else []
+            yield (
+                "tool_done",
+                {
+                    "round": round_idx,
+                    "tool": fn_name,
+                    "result": res,
+                    "partial_widgets": partial_widgets,
+                },
+            )
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": tc["id"],
+                    "content": json.dumps(res, ensure_ascii=False),
+                }
+            )
+        if hit_critical_gap:
+            yield (
+                "branch_decision",
+                {
+                    "round": round_idx,
+                    "branch_type": "fault_fallback",
+                    "branch_reason": "Node 4 熔断触发：核心漏斗样本不足（仅1天局部数据且缺基线），停止继续追查避免强行归因。",
+                    "next_tools": [],
+                    "skipped_tools": [],
+                    "skipped_reason": "核心大盘样本不足，已熔断退出",
+                },
+            )
+            break
+
+    if not tool_results_map:
+        for p in rules.plan_round1_tools(slots):
+            yield (
+                "tool_start",
+                {
+                    "round": 1,
+                    "tool": p["name"],
+                    "arguments": p["arguments"],
+                    "label": TOOL_LABELS.get(p["name"], p["name"]),
+                },
+            )
+            res = _execute_with_lock(db, p["name"], p["arguments"], lock=lock)
+            tool_calls_log.append(res)
+            tool_results_map[p["name"]] = res
+            yield ("tool_done", {"round": 1, "tool": p["name"], "result": res, "partial_widgets": []})
+
+    verdict = rules.evaluate_findings(tool_results_map, slots)
+    if not final_text:
+        final_text = _synthesize_local_reply(slots, verdict, tool_results_map, user_message)
+
+    yield (
+        "_deepseek_done",
+        {
+            "reply": final_text,
+            "tool_calls": tool_calls_log,
+            "tool_results_map": tool_results_map,
+            "verdict": verdict,
+        },
+    )
+
+
+def stream_5_node_pipeline(
+    db: StoreDatabase,
+    user_message: str,
+    history: Optional[List[Dict[str, Any]]] = None,
+    clarification_count: int = 0,
+    llm_config: Optional[Dict[str, Any]] = None,
+    lock: Optional[threading.Lock] = None,
+    simulate_pacing: bool = True,
+) -> Iterator[Tuple[str, Dict[str, Any]]]:
+    """Execute the 5-Node 2-Round Branching Pipeline, yielding SSE (event_name, payload) pairs."""
+    hist = history or []
+    cfg = llm_config or {"mode": "local", "api_key": ""}
+
+    def _data_version() -> int:
+        if lock is not None:
+            with lock:
+                return db.data_version
+        return db.data_version
+
+    # Node 1: Intent & Slot Validation
+    slots = rules.analyze_intent_and_slots(user_message, hist, clarification_count)
+    node1 = {
+        "id": 1,
+        "name": "意图与槽位校验",
+        "owner": "LLM + 规则",
+        "status": "done",
+        "detail": f"意图={slots['intent']} · {slots['slot_note']}",
+    }
+    yield ("node_update", {"node": node1})
+    yield ("thought", {"text": f"已完成意图与槽位校验（{slots['slot_note']}）"})
+
+    # Node 2: Clarification check
+    if slots["needs_clarification"]:
+        clarification_text = "收到，为了精准定位原因、避免泛泛查表，你这轮想先从哪个口径切入？"
+        node2 = {
+            "id": 2,
+            "name": "主动信息澄清",
+            "owner": "LLM + 规则(<=2轮)",
+            "status": "waiting",
+            "detail": f"第 {clarification_count + 1} 轮澄清等待确认",
+        }
+        nodes = [
+            node1,
+            node2,
+            {"id": 3, "name": "多源工具拉取", "owner": "LLM + Tools", "status": "skipped", "detail": "待澄清后执行"},
+            {"id": 4, "name": "规则校验与归因", "owner": "规则 + LLM", "status": "skipped", "detail": "待取数后执行"},
+            {"id": 5, "name": "建议与画布编排", "owner": "LLM + 规则", "status": "skipped", "detail": "待归因后执行"},
+        ]
+        yield ("node_update", {"node": node2})
+        for chunk in _split_natural_chunks(clarification_text):
+            yield ("text_delta", {"delta": chunk})
+            if simulate_pacing:
+                time.sleep(0.02)
+
+        yield (
+            "final_payload",
+            {
+                "mode_used": "local_rule",
+                "needs_clarification": True,
+                "clarification_options": slots["clarification_options"],
+                "reply": clarification_text,
+                "slots": slots,
+                "nodes": nodes,
+                "tool_calls": [],
+                "branch_decision": None,
+                "verdict": None,
+                "ui_directives": {
+                    "active_widgets": [],
+                    "highlights": [],
+                    "reveal_prompts": [],
+                    "action_cards": [],
+                    "evidence_pills": [],
+                    "suggested_todo": None,
+                },
+                "data_version": _data_version(),
+            },
+        )
+        return
+
+    node2_detail = "口径明确，跳过澄清" if not slots.get("forced_default") else "落入默认 7天/全渠道"
+    node2 = {
+        "id": 2,
+        "name": "主动信息澄清",
+        "owner": "LLM + 规则(<=2轮)",
+        "status": "skipped",
+        "detail": node2_detail,
+    }
+    yield ("node_update", {"node": node2})
+
+    mode_used = "local_dynamic"
+    api_error_note = None
+    tool_calls_log: List[Dict[str, Any]] = []
+    tool_results_map: Dict[str, Dict[str, Any]] = {}
+    branch_decision: Optional[Dict[str, Any]] = None
+    verdict: Dict[str, Any] = {}
+    reply = ""
+
+    if cfg.get("mode") == "deepseek" and cfg.get("api_key"):
+        try:
+            yield (
+                "node_update",
+                {"node": {"id": 3, "name": "多源工具拉取", "owner": "DeepSeek FC", "status": "running", "detail": "DeepSeek 自主调度工具中"}},
+            )
+            for ev_name, ev_data in _run_deepseek_reasoning_stream(
+                db, user_message, hist, slots, cfg["api_key"], lock=lock
+            ):
+                if ev_name == "_deepseek_done":
+                    tool_calls_log = ev_data["tool_calls"]
+                    tool_results_map = ev_data["tool_results_map"]
+                    verdict = ev_data["verdict"]
+                    reply = ev_data["reply"]
+                else:
+                    yield (ev_name, ev_data)
+            mode_used = "deepseek_api"
+        except (urllib.error.URLError, urllib.error.HTTPError, KeyError, Exception) as exc:
+            api_error_note = f"DeepSeek API 调用异常（{exc}），已安全降级为本地动态推理。"
+            yield ("thought", {"text": api_error_note})
+            tool_calls_log = []
+            tool_results_map = {}
+
+    if mode_used != "deepseek_api":
+        if slots["intent"] == "out_of_scope":
+            verdict = {"computed": {}, "anomalies": [], "healthy_dimensions": [], "data_gaps": [], "primary_causes": [], "actions": []}
+            reply = _synthesize_local_reply(slots, verdict, {}, user_message)
+        else:
+            # Round 1: Node 3 -> Node 4
+            yield (
+                "node_update",
+                {"node": {"id": 3, "name": "多源工具拉取", "owner": "LLM + Tools + 规则", "status": "running", "detail": "第 1 轮：拉取核心大盘线索"}},
+            )
+            round1_plan = rules.plan_round1_tools(slots)
+            round1_map: Dict[str, Dict[str, Any]] = {}
+            for p in round1_plan:
+                tname = p["name"]
+                yield (
+                    "tool_start",
+                    {
+                        "round": 1,
+                        "tool": tname,
+                        "arguments": p["arguments"],
+                        "label": TOOL_LABELS.get(tname, tname),
+                    },
+                )
+                res = _execute_with_lock(db, tname, p["arguments"], lock=lock)
+                tool_calls_log.append(res)
+                tool_results_map[tname] = res
+                round1_map[tname] = res
+                partial_widgets: List[str] = []
+                if tname == "query_business_funnel" and res.get("status") == "ok":
+                    partial_widgets = ["funnel"]
+                elif tname == "query_ingredient_ledger" and res.get("status") == "ok":
+                    partial_widgets = ["ingredients"]
+                elif tname == "query_reviews_feedback" and res.get("status") == "ok":
+                    partial_widgets = ["reviews"]
+                elif tname == "query_marketing_and_competitors" and res.get("status") == "ok":
+                    partial_widgets = ["marketing"]
+                yield (
+                    "tool_done",
+                    {
+                        "round": 1,
+                        "tool": tname,
+                        "result": res,
+                        "partial_widgets": partial_widgets,
+                    },
+                )
+
+            # Node 4: Evaluate Round 1 & Decide Branching
+            yield (
+                "node_update",
+                {"node": {"id": 4, "name": "规则校验与归因", "owner": "规则 + LLM", "status": "running", "detail": "计算第 1 轮环比与异动阈值，判定分叉方向"}},
+            )
+            branch_decision = rules.decide_branch_from_round1(round1_map, slots)
+            branch_payload = {
+                "round": branch_decision["round"],
+                "branch_type": branch_decision["branch_type"],
+                "branch_reason": branch_decision["branch_reason"],
+                "next_tools": branch_decision["next_tools"],
+                "skipped_tools": branch_decision["skipped_tools"],
+                "skipped_reason": branch_decision["skipped_reason"],
+            }
+            yield ("branch_decision", branch_payload)
+            yield ("thought", {"text": branch_decision["branch_reason"]})
+
+            if simulate_pacing:
+                time.sleep(0.35)
+
+            # Round 2: Targeted Follow-up Tools back in Node 3
+            next_calls = branch_decision.get("next_tool_calls", [])
+            if next_calls:
+                yield (
+                    "node_update",
+                    {
+                        "node": {
+                            "id": 3,
+                            "name": "多源工具拉取",
+                            "owner": "LLM + Tools + 规则",
+                            "status": "running",
+                            "detail": f"第 2 轮分叉补查：{', '.join(branch_decision['next_tools'])}",
+                        }
+                    },
+                )
+                for p in next_calls:
+                    tname = p["name"]
+                    yield (
+                        "tool_start",
+                        {
+                            "round": 2,
+                            "tool": tname,
+                            "arguments": p["arguments"],
+                            "label": TOOL_LABELS.get(tname, tname),
+                        },
+                    )
+                    res = _execute_with_lock(db, tname, p["arguments"], lock=lock)
+                    tool_calls_log.append(res)
+                    tool_results_map[tname] = res
+                    yield (
+                        "tool_done",
+                        {
+                            "round": 2,
+                            "tool": tname,
+                            "result": res,
+                            "partial_widgets": [],
+                        },
+                    )
+
+            verdict = rules.evaluate_findings(tool_results_map, slots)
+            reply = _synthesize_local_reply(slots, verdict, tool_results_map, user_message, branch_decision)
+            if api_error_note:
+                reply = f"> {api_error_note}\n\n" + reply
+
+    has_tool_issue = any(t.get("status") != "ok" for t in tool_calls_log)
+    round_count = 2 if (branch_decision and branch_decision.get("next_tools")) else 1
+    node3 = {
+        "id": 3,
+        "name": "多源工具拉取",
+        "owner": "LLM + Tools + 规则",
+        "status": "degraded" if has_tool_issue else "done",
+        "detail": f"完成 {round_count} 轮共 {len(tool_calls_log)} 个工具" + ("（含容错降级）" if has_tool_issue else ""),
+    }
+    yield ("node_update", {"node": node3})
+
+    node4 = {
+        "id": 4,
+        "name": "规则校验与归因",
+        "owner": "规则 + LLM",
+        "status": "done",
+        "detail": f"识别 {len(verdict.get('anomalies', []))} 项异动，{len(verdict.get('data_gaps', []))} 项缺口",
+    }
+    yield ("node_update", {"node": node4})
+
+    ui_directives = rules.build_ui_directives(verdict, tool_results_map, slots)
+    node5 = {
+        "id": 5,
+        "name": "建议与画布编排",
+        "owner": "LLM + 规则",
+        "status": "done",
+        "detail": f"首屏展开 {ui_directives['active_widgets'][0] if ui_directives['active_widgets'] else '无'}，备选 {len(ui_directives['reveal_prompts'])} 项按需模块",
+    }
+    yield ("node_update", {"node": node5})
+
+    for chunk in _split_natural_chunks(reply):
+        yield ("text_delta", {"delta": chunk})
+        if simulate_pacing:
+            time.sleep(0.022)
+
+    branch_summary = None
+    if branch_decision:
+        branch_summary = {
+            "round": branch_decision["round"],
+            "branch_type": branch_decision["branch_type"],
+            "branch_reason": branch_decision["branch_reason"],
+            "next_tools": branch_decision["next_tools"],
+            "skipped_tools": branch_decision["skipped_tools"],
+            "skipped_reason": branch_decision["skipped_reason"],
+        }
+
+    yield (
+        "final_payload",
+        {
+            "mode_used": mode_used,
+            "needs_clarification": False,
+            "clarification_options": [],
+            "reply": reply,
+            "slots": {k: v for k, v in slots.items() if not k.startswith("_")},
+            "nodes": [node1, node2, node3, node4, node5],
+            "tool_calls": tool_calls_log,
+            "branch_decision": branch_summary,
+            "verdict": verdict,
+            "ui_directives": ui_directives,
+            "data_version": _data_version(),
+        },
+    )
+
+
+def run_5_node_pipeline(
+    db: StoreDatabase,
+    user_message: str,
+    history: Optional[List[Dict[str, Any]]] = None,
+    clarification_count: int = 0,
+    llm_config: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Synchronous wrapper executing the 5-Node 2-Round Pipeline (used by /api/chat)."""
+    final_res: Optional[Dict[str, Any]] = None
+    for ev_name, ev_data in stream_5_node_pipeline(
+        db,
+        user_message=user_message,
+        history=history,
+        clarification_count=clarification_count,
+        llm_config=llm_config,
+        lock=None,
+        simulate_pacing=False,
+    ):
+        if ev_name == "final_payload":
+            final_res = ev_data
+    return final_res or {}
