@@ -1479,28 +1479,35 @@ function openImportModal(defaultPlatform) {
   const overlay = document.getElementById("import-modal-overlay");
   const body = document.getElementById("import-modal-body");
   if (!overlay || !body) return;
-  const targetPlat = defaultPlatform === "eleme" ? "eleme" : "meituan";
+  const targetPlat = ["meituan", "eleme", "jd"].includes(defaultPlatform) ? defaultPlatform : "meituan";
   const sources = state.snapshot?.data?.channel_sources || {};
+  const platLabels = { meituan: "美团外卖", eleme: "饿了么", jd: "京东外卖" };
 
   const renderModal = (plat, isParsing, parseStageText) => {
     const src = sources[plat] || {};
-    const sampleName = src.default_file_name || (plat === "meituan" ? "美团商家版_近30天经营明细_1129.csv" : "饿了么商家后台_近30天账单_1129.csv");
+    const defaultNames = {
+      meituan: "美团商家版_近30天经营明细_1206.csv",
+      eleme: "饿了么商家后台_近30天账单_1206.csv",
+      jd: "京东外卖商家版_近30天经营明细_1206.csv",
+    };
+    const sampleName = defaultNames[plat] || src.default_file_name || `${plat}_30d.csv`;
     body.innerHTML = `
       <div>
-        <div class="kpi-label" style="margin-bottom:6px;">选择待导入的外卖平台</div>
-        <div style="display:flex;gap:8px;">
-          <button type="button" class="filter-pill ${plat === "meituan" ? "active" : ""}" data-imp-plat="meituan">美团外卖（商家导出表）</button>
-          <button type="button" class="filter-pill ${plat === "eleme" ? "active" : ""}" data-imp-plat="eleme">饿了么（商家账单表）</button>
+        <div class="kpi-label" style="margin-bottom:6px;">选择待上传 / 更新的外卖平台</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="filter-pill ${plat === "meituan" ? "active" : ""}" data-imp-plat="meituan">美团外卖</button>
+          <button type="button" class="filter-pill ${plat === "eleme" ? "active" : ""}" data-imp-plat="eleme">饿了么</button>
+          <button type="button" class="filter-pill ${plat === "jd" ? "active" : ""}" data-imp-plat="jd">京东外卖</button>
         </div>
       </div>
 
       <div class="upload-dropzone">
         <div style="font-size:12.5px;font-weight:600;">选择本人门店近 30 天导出的 CSV / Excel 经营报表</div>
-        <div style="font-size:11.5px;color:var(--text-secondary);">支持美团商家版「营业统计」、饿了么「近30天账单与评价导出」，仅在当前访客会话内存中解析合并。</div>
+        <div style="font-size:11.5px;color:var(--text-secondary);">支持美团、饿了么与京东外卖「近30天账单与评价导出」，仅在当前访客会话内存中解析合并并刷新更新时间。</div>
         <input id="imp-file-input" type="file" accept=".csv,.xlsx,.xls,.json" class="mac-input" style="font-size:12px;" />
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:4px;">
-          <span style="font-size:11.5px;color:var(--text-muted);">演示快捷样本：<code>${escapeHtml(sampleName)}</code></span>
-          <button type="button" id="imp-use-sample-btn" class="accent-btn" ${isParsing ? "disabled" : ""}>${isParsing ? "AI 正在解析中..." : "上传并 AI 解析近30天数据"}</button>
+          <span style="font-size:11.5px;color:var(--text-muted);">演示快捷更新样本：<code>${escapeHtml(sampleName)}</code></span>
+          <button type="button" id="imp-use-sample-btn" class="accent-btn" ${isParsing ? "disabled" : ""}>${isParsing ? "AI 正在解析中..." : "上传并 AI 解析更新"}</button>
         </div>
       </div>
 
@@ -1509,7 +1516,7 @@ function openImportModal(defaultPlatform) {
           ? `<div class="parse-steps">
                <div>● Step 1/3：识别平台表头与日期口径（${escapeHtml(parseStageText)}）</div>
                <div>● Step 2/3：AI 对齐订单、净毛利与退单损耗字段</div>
-               <div>● Step 3/3：写入经营口碑看板并开启该平台数据开关</div>
+               <div>● Step 3/3：刷新上传时间戳（重置为 0 天前）并合并至经营口碑看板</div>
              </div>`
           : ""
       }
@@ -1532,8 +1539,7 @@ function openImportModal(defaultPlatform) {
       syncChromeUI();
       renderFunnelReviewsPage();
       checkStaleBanner();
-      const shortName = plat === "meituan" ? "美团外卖" : "饿了么";
-      showToast(`已通过 AI 解析「${chosenFileName}」并合并 ${shortName} 近30天数据`);
+      showToast(`已通过 AI 解析「${chosenFileName}」并更新合并 ${platLabels[plat] || plat} 数据`);
     };
 
     const fileInput = body.querySelector("#imp-file-input");
@@ -1563,27 +1569,46 @@ function renderFunnelReviewsPage() {
   const sources = state.snapshot.data.channel_sources || {};
   const mt = sources.meituan || {};
   const el = sources.eleme || {};
+  const jd = sources.jd || {};
+  const anyExtEnabled = Boolean(mt.enabled || el.enabled || jd.enabled);
   const revPct = pctDiff(f.revenue, f.prev_revenue);
   const netPct = pctDiff(f.net_profit, f.prev_net_profit);
   const newPct = pctDiff(f.new_customer_orders, f.prev_new_customer_orders);
   const repPp = ppDiff(f.repeat_rate, f.prev_repeat_rate);
   const passPp = ppDiff(f.pass_renewal_rate, f.prev_pass_renewal_rate);
 
-  const buildExtChipHtml = (key, shortName, src) => {
-    if (!src.imported) {
-      return `
-        <div class="source-chip">
-          <span><strong>${escapeHtml(shortName)}</strong> · <span style="color:var(--text-muted);">未导入（竞对数据不互通）</span></span>
-          <button type="button" class="secondary-btn" data-open-import="${key}" style="padding:3px 9px;font-size:11.5px;">上传30天报表</button>
-        </div>
-      `;
+  const buildExtCardHtml = (key, fullName, src) => {
+    const days = Number(src.days_since_upload ?? 0);
+    const uploadedAt = src.last_uploaded_at || src.imported_at || "12-03 14:20";
+    let cardWarnCls = "";
+    let freshnessBadge = `<span class="freshness-pill fresh">${days === 0 ? "刚刚更新" : `${days} 天前 · 正常`}</span>`;
+    let updateLabel = "更新数据";
+    if (days >= 30) {
+      cardWarnCls = "warn-red";
+      freshnessBadge = `<span class="freshness-pill red">超 30 天（${days}天前）· 急需更新</span>`;
+      updateLabel = "立即更新";
+    } else if (days > 14) {
+      cardWarnCls = "warn-amber";
+      freshnessBadge = `<span class="freshness-pill amber">超 14 天（${days}天前）· 提醒更新</span>`;
+      updateLabel = "去更新";
     }
+
     return `
-      <div class="source-chip ${src.enabled ? "active" : ""}">
-        <label class="switch-toggle">
-          <input type="checkbox" data-ext-toggle="${key}" ${src.enabled ? "checked" : ""} />
-          <span><strong>${escapeHtml(shortName)}</strong> · ${src.enabled ? "已合并" : "已暂停"}（${escapeHtml(src.imported_file || "已解析")}）</span>
-        </label>
+      <div class="source-card ${src.enabled ? "active" : ""} ${cardWarnCls}">
+        <div class="source-card-top">
+          <label class="switch-toggle">
+            <input type="checkbox" data-ext-toggle="${key}" ${src.enabled ? "checked" : ""} />
+            <span>${escapeHtml(fullName)}</span>
+          </label>
+          <span class="tag-pill ${src.enabled ? "green" : "blue"}">${src.enabled ? "已合并" : "未勾选"}</span>
+        </div>
+        <div class="source-freshness">
+          <span>上次上传：<strong>${escapeHtml(uploadedAt)}</strong></span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            ${freshnessBadge}
+            <button type="button" class="source-update-link" data-open-import="${key}">${updateLabel}</button>
+          </div>
+        </div>
       </div>
     `;
   };
@@ -1609,12 +1634,9 @@ function renderFunnelReviewsPage() {
     })
     .join("");
 
-  const hasAllImported = Boolean(mt.imported && el.imported);
-  const complianceHint = !hasAllImported
-    ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:8px;line-height:1.5;">
-         提示：平台间竞对数据默认隔离，因此上方默认仅呈现<strong>纯抖音原生经营数据</strong>；通过上方按钮自主上传美团 / 饿了么近 30 天报表后，AI 会自动解析并开放一键合并开关。
-       </div>`
-    : "";
+  const complianceHint = `<div style="font-size:11.5px;color:var(--text-muted);margin-top:8px;line-height:1.5;">
+         提示：平台间竞对数据默认隔离，当前默认仅统计<strong>纯抖音原生数据</strong>；美团 / 饿了么 / 京东外卖已预置自主上传的近 30 天报表，勾选上方任意开关即可叠加合并，超 14 天黄标 / 超 30 天红标会高亮提醒及时重传更新。
+       </div>`;
 
   const skuRows = f.skus
     .map((s) => {
@@ -1663,17 +1685,25 @@ function renderFunnelReviewsPage() {
     <div class="source-bar-card">
       <div class="source-bar-head">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span class="ev-card-title">数据口径与外部平台自主接入</span>
-          <span class="tag-pill ${(mt.enabled || el.enabled) ? "blue" : "green"}" id="active-scope-badge">${escapeHtml(f.active_scope_label || "纯抖音原生数据（团购 + 随心团）")}</span>
+          <span class="ev-card-title">数据口径与多平台自主上传开关</span>
+          <span class="tag-pill ${anyExtEnabled ? "blue" : "green"}" id="active-scope-badge">${escapeHtml(f.active_scope_label || "纯抖音原生数据（团购 + 随心团）")}</span>
         </div>
-        <button type="button" id="open-import-modal-btn" class="accent-btn">+ 上传美团 / 饿了么近 30 天数据（AI解析）</button>
+        <button type="button" id="open-import-modal-btn" class="accent-btn">+ 上传 / 更新外部近 30 天报表（AI解析）</button>
       </div>
-      <div class="source-pills-row">
-        <div class="source-chip active">
-          <span><strong>抖音本地生活</strong> · 原生直连实时同步（默认必选）</span>
+      <div class="source-cards-grid">
+        <div class="source-card active">
+          <div class="source-card-top">
+            <span style="font-size:12.5px;font-weight:600;">抖音本地生活</span>
+            <span class="tag-pill green">原生实时</span>
+          </div>
+          <div class="source-freshness">
+            <span>直连同步 · 默认必选</span>
+            <span class="freshness-pill fresh">实时有效</span>
+          </div>
         </div>
-        ${buildExtChipHtml("meituan", "美团外卖", mt)}
-        ${buildExtChipHtml("eleme", "饿了么", el)}
+        ${buildExtCardHtml("meituan", "美团外卖", mt)}
+        ${buildExtCardHtml("eleme", "饿了么", el)}
+        ${buildExtCardHtml("jd", "京东外卖", jd)}
       </div>
     </div>
 
@@ -1728,8 +1758,8 @@ function renderFunnelReviewsPage() {
   const root = document.getElementById("manual-funnel-content");
   bindChartTooltips(root);
   root.querySelector("#open-import-modal-btn").addEventListener("click", () => {
-    const defaultPlat = !mt.imported ? "meituan" : !el.imported ? "eleme" : "meituan";
-    openImportModal(defaultPlat);
+    const staleFirst = Number(jd.days_since_upload ?? 0) >= 30 ? "jd" : Number(el.days_since_upload ?? 0) > 14 ? "eleme" : "meituan";
+    openImportModal(staleFirst);
   });
   root.querySelectorAll("[data-open-import]").forEach((btn) => {
     btn.addEventListener("click", () => openImportModal(btn.dataset.openImport));
@@ -1744,7 +1774,7 @@ function renderFunnelReviewsPage() {
       syncChromeUI();
       renderFunnelReviewsPage();
       checkStaleBanner();
-      const label = plat === "meituan" ? "美团外卖" : "饿了么";
+      const label = { meituan: "美团外卖", eleme: "饿了么", jd: "京东外卖" }[plat] || plat;
       showToast(cb.checked ? `已将「${label}」数据合并至当前经营视图` : `已取消合并「${label}」，还原为当前勾选口径`);
     });
   });

@@ -1789,34 +1789,98 @@ body {
   gap: 12px;
   flex-wrap: wrap;
 }
-.source-pills-row {
-  display: flex;
-  flex-wrap: wrap;
+.source-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
-  align-items: center;
 }
-.source-chip {
-  display: inline-flex;
-  align-items: center;
+@media (max-width: 1120px) {
+  .source-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.source-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   gap: 8px;
-  padding: 6px 11px;
-  border-radius: 9px;
+  padding: 10px 12px;
+  border-radius: 10px;
   background: var(--glass-subtle);
   border: 1px solid var(--border-hairline);
-  font-size: 12px;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
-.source-chip.active {
+.source-card.active {
   background: var(--accent-soft);
   border-color: var(--accent-border);
 }
+.source-card.warn-amber {
+  border-color: var(--amber-border);
+}
+.source-card.warn-red {
+  border-color: var(--red-border);
+}
+.source-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.source-freshness {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border-hairline);
+  font-size: 11px;
+  color: var(--text-muted);
+  flex-wrap: wrap;
+}
+.freshness-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.freshness-pill.fresh {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.freshness-pill.amber {
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-border);
+  color: var(--amber);
+}
+.freshness-pill.red {
+  background: var(--red-soft);
+  border: 1px solid var(--red-border);
+  color: var(--red);
+}
+.source-update-link {
+  border: none;
+  background: transparent;
+  color: var(--blue);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  white-space: nowrap;
+}
+.source-update-link:hover { text-decoration: underline; }
 .switch-toggle {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 12.5px;
+  font-weight: 600;
 }
 .switch-toggle input {
   accent-color: var(--accent);

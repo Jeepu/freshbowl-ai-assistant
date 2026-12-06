@@ -216,7 +216,7 @@ def _recompute_active_channels(data: Dict[str, Any]) -> None:
         return
 
     active_keys: List[str] = ["douyin"]
-    for ext_key in ("meituan", "eleme"):
+    for ext_key in ("meituan", "eleme", "jd"):
         src = sources.get(ext_key)
         if src and src.get("imported") and src.get("enabled"):
             active_keys.append(ext_key)
@@ -265,7 +265,7 @@ def _recompute_active_channels(data: Dict[str, Any]) -> None:
     ch_map: Dict[str, Any] = {}
     for sub_k, sub_v in (sources["douyin"].get("sub_channels") or {}).items():
         ch_map[sub_k] = deepcopy(sub_v)
-    for ext_key in ("meituan", "eleme"):
+    for ext_key in ("meituan", "eleme", "jd"):
         if ext_key in active_keys:
             ext = sources[ext_key]
             ch_map[ext_key] = {
@@ -357,11 +357,12 @@ def _build_scenarios() -> Dict[str, Dict[str, Any]]:
                 "short_name": "美团",
                 "label": "美团外卖（商家自主上传近30天）",
                 "native": False,
-                "imported": False,
+                "imported": True,
                 "enabled": False,
-                "default_file_name": "美团商家版_近30天经营明细_1129.csv",
-                "imported_file": "",
-                "imported_at": "",
+                "default_file_name": "美团商家版_近30天经营明细_1203.csv",
+                "imported_file": "美团商家版_近30天经营明细_1203.csv",
+                "last_uploaded_at": "12-03 14:20",
+                "days_since_upload": 3,
                 "revenue": 4820,
                 "prev_revenue": 6150,
                 "orders": 127,
@@ -381,11 +382,12 @@ def _build_scenarios() -> Dict[str, Dict[str, Any]]:
                 "short_name": "饿了么",
                 "label": "饿了么（商家自主上传近30天）",
                 "native": False,
-                "imported": False,
+                "imported": True,
                 "enabled": False,
-                "default_file_name": "饿了么商家后台_近30天账单_1129.csv",
-                "imported_file": "",
-                "imported_at": "",
+                "default_file_name": "饿了么商家后台_近30天账单_1118.csv",
+                "imported_file": "饿了么商家后台_近30天账单_1118.csv",
+                "last_uploaded_at": "11-18 10:15",
+                "days_since_upload": 18,
                 "revenue": 2340,
                 "prev_revenue": 2960,
                 "orders": 62,
@@ -400,6 +402,31 @@ def _build_scenarios() -> Dict[str, Dict[str, Any]]:
                 "prev_repeat_rate": 41.2,
                 "rating": 4.28,
                 "daily_trend": make_trend([420, 400, 370, 340, 310, 270, 230], [420, 420, 430, 440, 430, 410, 410]),
+            },
+            "jd": {
+                "short_name": "京东",
+                "label": "京东外卖（商家自主上传近30天）",
+                "native": False,
+                "imported": True,
+                "enabled": False,
+                "default_file_name": "京东外卖商家版_近30天经营明细_1102.csv",
+                "imported_file": "京东外卖商家版_近30天经营明细_1102.csv",
+                "last_uploaded_at": "11-02 16:40",
+                "days_since_upload": 34,
+                "revenue": 1960,
+                "prev_revenue": 2450,
+                "orders": 52,
+                "prev_orders": 63,
+                "net_profit": 180,
+                "prev_net_profit": 390,
+                "waste_cost": 110,
+                "prev_waste_cost": 40,
+                "new_customer_orders": 25,
+                "prev_new_customer_orders": 26,
+                "repeat_rate": 24.6,
+                "prev_repeat_rate": 40.5,
+                "rating": 4.24,
+                "daily_trend": make_trend([350, 330, 310, 280, 260, 230, 200], [350, 350, 360, 360, 350, 340, 340]),
             },
         },
         "funnel": {
@@ -463,6 +490,7 @@ def _build_scenarios() -> Dict[str, Dict[str, Any]]:
                 {"id": "REV-910", "platform": "meituan", "date": "11-27 18:55", "channel": "美团外卖 · 导入", "sku": "轻盈低脂双拼周卡（5次）", "rating": 2, "sentiment": "negative", "linked_batch_id": "BATCH-AVO-1127", "cluster_tag": "牛油果发黑发苦", "cluster_sentiment": "quality", "text": "[美团报表导入] 这周点到两次不新鲜的牛油果泥，品控掉太快了。", "keywords": ["牛油果", "品控"]},
                 {"id": "REV-911", "platform": "meituan", "date": "11-27 12:30", "channel": "美团外卖 · 导入", "sku": "招牌牛油果鸡胸轻食碗", "rating": 2, "sentiment": "negative", "linked_batch_id": "BATCH-CHK-1128", "cluster_tag": "鸡胸肉干柴有异味", "cluster_sentiment": "quality", "text": "[美团报表导入] 鸡胸肉发干微酸，希望后厨注意保质时间。", "keywords": ["鸡胸肉", "微酸"]},
                 {"id": "REV-912", "platform": "eleme", "date": "11-28 13:12", "channel": "饿了么 · 导入", "sku": "招牌牛油果鸡胸轻食碗", "rating": 2, "sentiment": "negative", "cluster_tag": "酱料分量略少", "cluster_sentiment": "portion", "text": "[饿了么账单导入] 油醋汁给少了一半，牛油果颜色也有点发暗。", "keywords": ["油醋汁少", "发暗"]},
+                {"id": "REV-913", "platform": "jd", "date": "11-01 12:35", "channel": "京东外卖 · 导入", "sku": "招牌牛油果鸡胸轻食碗", "rating": 2, "sentiment": "negative", "linked_batch_id": "BATCH-AVO-1127", "cluster_tag": "牛油果发黑发苦", "cluster_sentiment": "quality", "text": "[京东外卖导入] 牛油果泥氧化发暗，鸡胸口感也偏干（历史导入数据）。", "keywords": ["牛油果", "氧化"]},
             ],
         },
         "ingredients": [
@@ -545,11 +573,12 @@ def _build_scenarios() -> Dict[str, Dict[str, Any]]:
                 "short_name": "美团",
                 "label": "美团外卖（商家自主上传近30天）",
                 "native": False,
-                "imported": False,
+                "imported": True,
                 "enabled": False,
-                "default_file_name": "美团商家版_近30天经营明细_1129.csv",
-                "imported_file": "",
-                "imported_at": "",
+                "default_file_name": "美团商家版_近30天经营明细_1203.csv",
+                "imported_file": "美团商家版_近30天经营明细_1203.csv",
+                "last_uploaded_at": "12-03 14:20",
+                "days_since_upload": 3,
                 "revenue": 5010,
                 "prev_revenue": 6150,
                 "orders": 130,
@@ -569,11 +598,12 @@ def _build_scenarios() -> Dict[str, Dict[str, Any]]:
                 "short_name": "饿了么",
                 "label": "饿了么（商家自主上传近30天）",
                 "native": False,
-                "imported": False,
+                "imported": True,
                 "enabled": False,
-                "default_file_name": "饿了么商家后台_近30天账单_1129.csv",
-                "imported_file": "",
-                "imported_at": "",
+                "default_file_name": "饿了么商家后台_近30天账单_1118.csv",
+                "imported_file": "饿了么商家后台_近30天账单_1118.csv",
+                "last_uploaded_at": "11-18 10:15",
+                "days_since_upload": 18,
                 "revenue": 2420,
                 "prev_revenue": 2960,
                 "orders": 64,
@@ -588,6 +618,31 @@ def _build_scenarios() -> Dict[str, Dict[str, Any]]:
                 "prev_repeat_rate": 41.0,
                 "rating": 4.86,
                 "daily_trend": make_trend([410, 380, 360, 350, 320, 300, 300], [420, 420, 430, 440, 430, 410, 410]),
+            },
+            "jd": {
+                "short_name": "京东",
+                "label": "京东外卖（商家自主上传近30天）",
+                "native": False,
+                "imported": True,
+                "enabled": False,
+                "default_file_name": "京东外卖商家版_近30天经营明细_1102.csv",
+                "imported_file": "京东外卖商家版_近30天经营明细_1102.csv",
+                "last_uploaded_at": "11-02 16:40",
+                "days_since_upload": 34,
+                "revenue": 2040,
+                "prev_revenue": 2450,
+                "orders": 54,
+                "prev_orders": 63,
+                "net_profit": 180,
+                "prev_net_profit": 390,
+                "waste_cost": 40,
+                "prev_waste_cost": 40,
+                "new_customer_orders": 15,
+                "prev_new_customer_orders": 26,
+                "repeat_rate": 40.3,
+                "prev_repeat_rate": 40.8,
+                "rating": 4.85,
+                "daily_trend": make_trend([340, 320, 300, 290, 270, 260, 260], [350, 350, 360, 360, 350, 340, 340]),
             },
         },
         "funnel": {
@@ -645,6 +700,7 @@ def _build_scenarios() -> Dict[str, Dict[str, Any]]:
                 {"id": "REV-804", "platform": "douyin", "date": "11-27 13:15", "channel": "抖音团购/堂食", "sku": "轻盈低脂双拼周卡（5次）", "rating": 5, "sentiment": "positive", "text": "周卡每周稳稳续，出品一直在线。", "keywords": ["周卡", "稳定"]},
                 {"id": "REV-805", "platform": "meituan", "date": "11-29 12:40", "channel": "美团外卖 · 导入", "sku": "招牌牛油果鸡胸轻食碗", "rating": 5, "sentiment": "positive", "text": "[美团报表导入] 品质很稳，配送包装完好。", "keywords": ["品质稳"]},
                 {"id": "REV-806", "platform": "eleme", "date": "11-28 18:15", "channel": "饿了么 · 导入", "sku": "炙烤三文鱼藜麦碗", "rating": 5, "sentiment": "positive", "text": "[饿了么账单导入] 三文鱼挺新鲜，就是新客满减力度比周边小一点。", "keywords": ["新鲜", "满减"]},
+                {"id": "REV-807", "platform": "jd", "date": "11-01 18:20", "channel": "京东外卖 · 导入", "sku": "招牌牛油果鸡胸轻食碗", "rating": 5, "sentiment": "positive", "text": "[京东外卖导入] 出餐很快品质稳，期待多点百亿补贴引流组合。", "keywords": ["出餐快", "品质稳"]},
             ],
         },
         "ingredients": _build_base_healthy_ingredients(),
@@ -723,11 +779,12 @@ def _build_scenarios() -> Dict[str, Dict[str, Any]]:
                 "short_name": "美团",
                 "label": "美团外卖（商家自主上传近30天）",
                 "native": False,
-                "imported": False,
+                "imported": True,
                 "enabled": False,
-                "default_file_name": "美团商家版_近30天经营明细_1129.csv",
-                "imported_file": "",
-                "imported_at": "",
+                "default_file_name": "美团商家版_近30天经营明细_1203.csv",
+                "imported_file": "美团商家版_近30天经营明细_1203.csv",
+                "last_uploaded_at": "12-03 14:20",
+                "days_since_upload": 3,
                 "revenue": 6040,
                 "prev_revenue": 6150,
                 "orders": 155,
@@ -747,11 +804,12 @@ def _build_scenarios() -> Dict[str, Dict[str, Any]]:
                 "short_name": "饿了么",
                 "label": "饿了么（商家自主上传近30天）",
                 "native": False,
-                "imported": False,
+                "imported": True,
                 "enabled": False,
-                "default_file_name": "饿了么商家后台_近30天账单_1129.csv",
-                "imported_file": "",
-                "imported_at": "",
+                "default_file_name": "饿了么商家后台_近30天账单_1118.csv",
+                "imported_file": "饿了么商家后台_近30天账单_1118.csv",
+                "last_uploaded_at": "11-18 10:15",
+                "days_since_upload": 18,
                 "revenue": 2910,
                 "prev_revenue": 2960,
                 "orders": 75,
@@ -766,6 +824,31 @@ def _build_scenarios() -> Dict[str, Dict[str, Any]]:
                 "prev_repeat_rate": 41.0,
                 "rating": 4.80,
                 "daily_trend": make_trend([425, 425, 430, 425, 430, 365, 410], [420, 420, 430, 440, 430, 410, 410]),
+            },
+            "jd": {
+                "short_name": "京东",
+                "label": "京东外卖（商家自主上传近30天）",
+                "native": False,
+                "imported": True,
+                "enabled": False,
+                "default_file_name": "京东外卖商家版_近30天经营明细_1102.csv",
+                "imported_file": "京东外卖商家版_近30天经营明细_1102.csv",
+                "last_uploaded_at": "11-02 16:40",
+                "days_since_upload": 34,
+                "revenue": 2410,
+                "prev_revenue": 2450,
+                "orders": 62,
+                "prev_orders": 63,
+                "net_profit": 380,
+                "prev_net_profit": 390,
+                "waste_cost": 40,
+                "prev_waste_cost": 40,
+                "new_customer_orders": 25,
+                "prev_new_customer_orders": 26,
+                "repeat_rate": 40.8,
+                "prev_repeat_rate": 41.0,
+                "rating": 4.81,
+                "daily_trend": make_trend([355, 355, 360, 355, 355, 290, 340], [350, 350, 360, 360, 350, 340, 340]),
             },
         },
         "funnel": {
@@ -823,6 +906,7 @@ def _build_scenarios() -> Dict[str, Dict[str, Any]]:
                 {"id": "REV-704", "platform": "douyin", "date": "11-29 18:40", "channel": "抖音随心团", "sku": "黑椒嫩牛能量热碗", "rating": 5, "sentiment": "positive", "text": "雨后降温点热碗太合适了，分量足。", "keywords": ["热碗", "分量足"]},
                 {"id": "REV-705", "platform": "meituan", "date": "11-29 12:15", "channel": "美团外卖 · 导入", "sku": "招牌牛油果鸡胸轻食碗", "rating": 5, "sentiment": "positive", "text": "[美团报表导入] 今天配送很快，沙拉脆爽。", "keywords": ["配送快"]},
                 {"id": "REV-706", "platform": "eleme", "date": "11-29 13:05", "channel": "饿了么 · 导入", "sku": "炙烤三文鱼藜麦碗", "rating": 5, "sentiment": "positive", "text": "[饿了么账单导入] 品质保持很好。", "keywords": ["品质好"]},
+                {"id": "REV-707", "platform": "jd", "date": "11-01 12:50", "channel": "京东外卖 · 导入", "sku": "招牌牛油果鸡胸轻食碗", "rating": 5, "sentiment": "positive", "text": "[京东外卖导入] 写字楼送达准时，菜品新鲜。", "keywords": ["准时", "新鲜"]},
             ],
         },
         "ingredients": _build_base_healthy_ingredients(),
@@ -926,13 +1010,14 @@ class StoreDatabase:
     def import_external_channel(self, platform: str, file_name: Optional[str] = None) -> Dict[str, Any]:
         """Simulate AI-parsed merchant upload of 30d external platform report and enable merging."""
         sources = self.data.get("channel_sources", {})
-        if platform not in ("meituan", "eleme") or platform not in sources:
+        if platform not in ("meituan", "eleme", "jd") or platform not in sources:
             raise ValueError(f"Unsupported external platform: {platform}")
         src = sources[platform]
         src["imported"] = True
         src["enabled"] = True
         src["imported_file"] = str(file_name or "").strip() or src.get("default_file_name", f"{platform}_30d.csv")
-        src["imported_at"] = datetime.now().strftime("%H:%M:%S")
+        src["last_uploaded_at"] = datetime.now().strftime("%m-%d %H:%M")
+        src["days_since_upload"] = 0
         _recompute_active_channels(self.data)
         self.data_version += 1
         return self.get_snapshot()
@@ -940,7 +1025,7 @@ class StoreDatabase:
     def toggle_external_channel(self, platform: str, enabled: bool) -> Dict[str, Any]:
         """Toggle visibility/aggregation of an imported external platform in dashboard & tools."""
         sources = self.data.get("channel_sources", {})
-        if platform not in ("meituan", "eleme") or platform not in sources:
+        if platform not in ("meituan", "eleme", "jd") or platform not in sources:
             raise ValueError(f"Unsupported external platform: {platform}")
         src = sources[platform]
         if not src.get("imported"):

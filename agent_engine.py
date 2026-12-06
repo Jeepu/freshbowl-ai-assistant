@@ -186,13 +186,13 @@ def _synthesize_channel_compare(computed: Dict[str, Any]) -> str:
             f"订单 **{ch.get('orders', 0)} 单**（上期 {ch.get('prev_orders', 0)} 单），老客复购 **{ch.get('repeat_rate', 0)}%**（{ch.get('repeat_pp', 0):+}pp）。"
         )
 
-    if "meituan" not in channels and "eleme" not in channels:
-        lines.append("- **跨平台口径提示**：当前默认仅展示原生「抖音本地生活」数据；如需叠加美团或饿了么对比，可在左侧「经营口碑」上传近30天经营报表自动解析。")
+    if not any(k in channels for k in ("meituan", "eleme", "jd")):
+        lines.append("- **跨平台口径提示**：当前默认仅展示原生「抖音本地生活」数据；美团、饿了么与京东外卖近30天报表已预置就绪，可在左侧「经营口碑」勾选合并或更新上传。")
     else:
         rev = computed.get("reviews", {})
         items = rev.get("items", [])
         if items:
-            ext_rev = sum(1 for r in items if r.get("platform") in ("meituan", "eleme"))
+            ext_rev = sum(1 for r in items if r.get("platform") in ("meituan", "eleme", "jd"))
             dy_rev = len(items) - ext_rev
             lines.append(f"- **评价样本分布**：活跃口径共含抖音评价 **{dy_rev} 条**、外部导入平台评价 **{ext_rev} 条**。")
 
