@@ -174,6 +174,24 @@ def handle_post(
         snap = target_db.replace_batch_fresh(batch_id)
         return "json", HTTPStatus.OK, attach_llm_status(snap, llm_cfg)
 
+    if path == "/api/channels/import":
+        platform = str(body.get("platform", ""))
+        file_name = str(body.get("file_name", "") or "")
+        try:
+            snap = target_db.import_external_channel(platform, file_name=file_name or None)
+        except ValueError as exc:
+            return "json", HTTPStatus.BAD_REQUEST, {"error": str(exc)}
+        return "json", HTTPStatus.OK, attach_llm_status(snap, llm_cfg)
+
+    if path == "/api/channels/toggle":
+        platform = str(body.get("platform", ""))
+        enabled = bool(body.get("enabled", False))
+        try:
+            snap = target_db.toggle_external_channel(platform, enabled)
+        except ValueError as exc:
+            return "json", HTTPStatus.BAD_REQUEST, {"error": str(exc)}
+        return "json", HTTPStatus.OK, attach_llm_status(snap, llm_cfg)
+
     if path == "/api/todos":
         snap = target_db.add_todo(body)
         return "json", HTTPStatus.OK, attach_llm_status(snap, llm_cfg)

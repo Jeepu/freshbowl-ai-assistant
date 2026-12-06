@@ -12,7 +12,7 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "query_business_funnel",
-            "description": "查询门店经营概览、转化漏斗、新老客拆分、渠道对比及核心单品/周卡月卡续费核销表现。",
+            "description": "查询门店经营概览、转化漏斗、新老客拆分、平台渠道表现（默认纯抖音，支持叠加商家自主导入的美团/饿了么）及核心单品/周卡月卡续费核销表现。",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -89,7 +89,7 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "query_marketing_and_competitors",
-            "description": "查询营销中心数据（优惠券核销、千川投流消耗/CTR/ROI、达人合作单量、节日备注）及周边同行热门套餐与促销对比。",
+            "description": "查询商家自有投流数据（千川/本地推/随心团消耗/CTR/ROI、在投计划、活动券、达人核销）及脱敏同品类/同商圈大盘聚合对标（排名分位、均值、中位数，不含单店明细）。",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -100,7 +100,7 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
                     },
                     "include_competitors": {
                         "type": "boolean",
-                        "description": "是否同时返回周边同行竞品监控数据",
+                        "description": "是否同时返回同品类脱敏大盘对标（排名/均值/中位数）",
                     },
                 },
                 "required": ["date_range"],
@@ -188,8 +188,12 @@ def execute_tool(db: StoreDatabase, tool_name: str, arguments: Dict[str, Any]) -
             "funnel": funnel,
             "weather_ops": deepcopy(snap["weather_ops"]),
         }
-        if channel in ("delivery", "dine_in") and channel in funnel["channels"]:
-            result["focused_channel"] = funnel["channels"][channel]
+        if channel == "dine_in" and "douyin_groupbuy" in funnel.get("channels", {}):
+            result["focused_channel"] = funnel["channels"]["douyin_groupbuy"]
+        elif channel == "delivery":
+            result["focused_channel"] = {
+                k: v for k, v in funnel.get("channels", {}).items() if k != "douyin_groupbuy"
+            }
         if segment == "pass_bundle":
             result["focused_skus"] = [s for s in funnel["skus"] if "周卡" in s["category"] or "周卡" in s["name"]]
         return {
@@ -251,7 +255,7 @@ def execute_tool(db: StoreDatabase, tool_name: str, arguments: Dict[str, Any]) -
         include_comp = args.get("include_competitors", True)
         result = {
             "marketing": deepcopy(snap["marketing"]),
-            "competitors": deepcopy(snap["competitors"]) if include_comp else [],
+            "market_benchmark": deepcopy(snap.get("market_benchmark")) if include_comp else None,
         }
         return {
             "status": "ok",

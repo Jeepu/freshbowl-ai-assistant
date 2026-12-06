@@ -14,10 +14,10 @@ import tools
 
 
 TOOL_LABELS: Dict[str, str] = {
-    "query_business_funnel": "拉取门店经营漏斗与单品大盘",
+    "query_business_funnel": "拉取门店经营漏斗与活跃渠道大盘",
     "query_reviews_feedback": "检索顾客评价与差评语义聚类",
     "query_ingredient_ledger": "核查品控开盒台账与效期批次",
-    "query_marketing_and_competitors": "拉取千川投流与周边竞品动态",
+    "query_marketing_and_competitors": "拉取抖音投流与同品类脱敏大盘",
 }
 
 
@@ -175,40 +175,26 @@ def _synthesize_sku_specific(
 
 def _synthesize_channel_compare(computed: Dict[str, Any]) -> str:
     channels = computed.get("channels", {})
-    deliv = channels.get("delivery")
-    dine = channels.get("dine_in")
-    if not deliv or not dine:
-        return "暂未获取到完整的分渠道对比数据。"
+    if not channels:
+        return "暂未获取到分渠道对比数据。"
 
-    d_pct = deliv["revenue_pct"]
-    i_pct = dine["revenue_pct"]
-    gap_pp = round((d_pct or 0) - (i_pct or 0), 1)
-
-    lines = ["### 渠道对比：外卖与堂食/自提表现拆解"]
-    lines.append(
-        f"- **外卖（美团/饿了么）**：近7天营收 **¥{deliv['revenue']:,}**（上期 ¥{deliv['prev_revenue']:,}，环比 **{d_pct:+}%**），"
-        f"订单 **{deliv['orders']} 单**（上期 {deliv['prev_orders']} 单），老客复购 **{deliv['repeat_rate']}%**（{deliv['repeat_pp']:+}pp）。"
-    )
-    lines.append(
-        f"- **堂食 / 自提**：近7天营收 **¥{dine['revenue']:,}**（上期 ¥{dine['prev_revenue']:,}，环比 **{i_pct:+}%**），"
-        f"订单 **{dine['orders']} 单**（上期 {dine['prev_orders']} 单），老客复购 **{dine['repeat_rate']}%**（{dine['repeat_pp']:+}pp）。"
-    )
-
-    if gap_pp <= -3.0:
+    lines = ["### 渠道表现拆解（基于当前已接入平台口径）"]
+    for ch in channels.values():
+        c_pct = ch.get("revenue_pct", 0)
         lines.append(
-            f"- **差异定位**：外卖渠道环比跌幅比堂食深 **{abs(gap_pp)} 个百分点**，是本次大盘下行的主要放大器。"
+            f"- **{ch.get('label', '')}**：近7天营收 **¥{ch.get('revenue', 0):,}**（上期 ¥{ch.get('prev_revenue', 0):,}，环比 **{c_pct:+}%**），"
+            f"订单 **{ch.get('orders', 0)} 单**（上期 {ch.get('prev_orders', 0)} 单），老客复购 **{ch.get('repeat_rate', 0)}%**（{ch.get('repeat_pp', 0):+}pp）。"
         )
-    elif gap_pp >= 3.0:
-        lines.append(f"- **差异定位**：堂食/自提跌幅深于外卖 {gap_pp} 个百分点，需关注写字楼到店客流。")
-    else:
-        lines.append("- **差异定位**：外卖与堂食环比波动幅度接近，属于全店同步受影响。")
 
-    rev = computed.get("reviews", {})
-    items = rev.get("items", [])
-    if items:
-        deliv_rev = sum(1 for r in items if "外卖" in r.get("channel", ""))
-        dine_rev = sum(1 for r in items if "堂食" in r.get("channel", ""))
-        lines.append(f"- **口碑分布**：当前差评样本中外卖占 **{deliv_rev} 条**、堂食占 **{dine_rev} 条**。")
+    if "meituan" not in channels and "eleme" not in channels:
+        lines.append("- **跨平台口径提示**：当前默认仅展示原生「抖音本地生活」数据；如需叠加美团或饿了么对比，可在左侧「经营口碑」上传近30天经营报表自动解析。")
+    else:
+        rev = computed.get("reviews", {})
+        items = rev.get("items", [])
+        if items:
+            ext_rev = sum(1 for r in items if r.get("platform") in ("meituan", "eleme"))
+            dy_rev = len(items) - ext_rev
+            lines.append(f"- **评价样本分布**：活跃口径共含抖音评价 **{dy_rev} 条**、外部导入平台评价 **{ext_rev} 条**。")
 
     return "\n".join(lines)
 
@@ -257,34 +243,33 @@ def _synthesize_batch_detail(computed: Dict[str, Any], user_message: str) -> str
     return "\n".join(lines)
 
 
-def _synthesize_competitor_detail(computed: Dict[str, Any], user_message: str) -> str:
-    comps = computed.get("competitors", [])
+def _synthesize_benchmark_detail(computed: Dict[str, Any], user_message: str) -> str:
+    bench = computed.get("market_benchmark") or {}
     mkt = computed.get("marketing", {})
     fun = computed.get("funnel", {})
-    if not comps:
-        return "暂未获取到周边竞品监控数据。"
-
-    target = comps[0]
-    for c in comps:
-        if any(seg in user_message for seg in [c["name"][:4], "轻氧", "绿洲", "元气"]):
-            if c["name"][:2] in user_message:
-                target = c
-                break
+    if not bench:
+        return "暂未获取到同品类脱敏大盘对标数据。"
 
     lines: List[str] = []
-    if target.get("promo_active"):
-        lines.append(f"### 竞品异动：「{target['name']}」正在低价促销截流（¥{target['price']}）")
+    med = bench.get("median_bundle_price", 38.0)
+    avg_p = bench.get("avg_bundle_price", 38.6)
+    p25 = bench.get("p25_bundle_price", 35.0)
+    pool = bench.get("sample_pool_size", 18)
+    pct_lbl = bench.get("overall_percentile_label", f"第 {bench.get('overall_rank', 10)}/{pool} 位")
+
+    if bench.get("price_war_active") or med <= 33.5:
+        lines.append(f"### 同品类脱敏大盘异动：500m 中位价下探至 ¥{med}（本店综合 {pct_lbl}）")
     else:
-        lines.append(f"### 竞品排查：「{target['name']}」近期价格与投放平稳，非本次下滑主因")
+        lines.append(f"### 同品类脱敏大盘平稳：500m 中位价 ¥{med}（本店综合 {pct_lbl}）")
 
     lines.append(
-        f"- **竞品详情**：距离本店 **{target['distance_m']} 米**，主打「{target['hero_bundle']}」售价 **¥{target['price']}**；"
-        f"促销动态：{target['promo_detail']}；达人动作：{target['kol_activity']}。"
+        f"- **大盘价格带（样本池 {pool} 家 · 不披露单店）**：商圈均值 **¥{avg_p}**、中位数 **¥{med}**、P25 低价线 **¥{p25}**；"
+        f"低价套餐占比 **{bench.get('low_price_bundle_share_pct', 18)}%**。"
     )
     if mkt:
         lines.append(
             f"- **本店投流对照**：千川 CTR **{mkt['ad_ctr']}%**（上期 {mkt['prev_ad_ctr']}%），"
-            f"ROI **{mkt['ad_roi']}**（上期 {mkt['prev_ad_roi']}），达人核销 {mkt['kol_orders']} 单（上期 {mkt['prev_kol_orders']} 单）。"
+            f"GMV ROI **{mkt['ad_roi']}** / 净 ROI **{mkt['net_roi']}**，达人核销 {mkt['kol_orders']} 单。"
         )
     if fun:
         lines.append(
@@ -305,7 +290,7 @@ def _synthesize_local_reply(
     if slots.get("intent") == "out_of_scope":
         return (
             "我是「青禾轻食 FreshBowl」的 AI 经营助手，目前专注于门店经营诊断、品控批次溯源、"
-            "评价分析以及营销/竞品归因。\n\n你可以问我：**“近7天全渠道生意为什么变差了？”**"
+            "评价分析以及自有投流与同品类大盘对标。\n\n你可以问我：**“近7天全渠道生意为什么变差了？”**"
         )
 
     computed = verdict.get("computed", {})
@@ -313,7 +298,7 @@ def _synthesize_local_reply(
     qfocus = slots.get("question_focus", "general")
 
     # Handle tailored free-form follow-up topics when required data is present without fatal gaps
-    if not (gaps and "funnel" not in computed and qfocus not in ("batch_detail", "competitor_detail", "what_if_replace")):
+    if not (gaps and "funnel" not in computed and qfocus not in ("batch_detail", "benchmark_detail", "what_if_replace")):
         if qfocus == "what_if_replace" and "ingredients" in computed:
             return _synthesize_what_if_replace(computed)
         if qfocus == "sku_specific" and "skus" in computed:
@@ -322,8 +307,8 @@ def _synthesize_local_reply(
             return _synthesize_channel_compare(computed)
         if qfocus == "batch_detail" and "ingredients" in computed:
             return _synthesize_batch_detail(computed, user_message)
-        if qfocus == "competitor_detail" and "competitors" in computed:
-            return _synthesize_competitor_detail(computed, user_message)
+        if qfocus == "benchmark_detail" and "market_benchmark" in computed:
+            return _synthesize_benchmark_detail(computed, user_message)
 
     lines: List[str] = []
     anomalies = verdict.get("anomalies", [])
@@ -415,9 +400,9 @@ def _run_deepseek_reasoning_stream(
     system_prompt = (
         "你是「青禾轻食 FreshBowl」的 AI 经营助手。请用克制、干练、老板听得懂的语言总结结论，禁用 Emoji。\n"
         "严格执行以下规则：\n"
-        "1. 分层查数：Round 1 优先只查主线索工具；Round 2 根据线索按需补查（复购/周卡跌只查评价与品控，跳过营销竞品；新客/进店跌只查营销竞品，跳过品控；雨天置休微跌只查评价，并在正文明确劝阻「切勿因单日雨天波动盲目打折」）。\n"
+        "1. 分层查数：Round 1 优先只查主线索工具；Round 2 根据线索按需补查（复购/周卡跌只查评价与品控，跳过营销大盘；新客/进店跌只查营销大盘，跳过品控；雨天置休微跌只查评价，并在正文明确劝阻「切勿因单日雨天波动盲目打折」）。\n"
         "2. 禁止编造与重试：严禁编造未返回的数字、差评或批次；遇到 error(503) 或 insufficient_data 立即停止重调，如实说明缺口。\n"
-        "3. 供应商溯源：涉及超期/临期批次时，必须点明批次号及进货供应商，提示从源头换批或换供。\n"
+        "3. 隐私边界与溯源：仅可引用同品类脱敏大盘的排名/均值/中位数/P25，严禁编造具体竞品店名；涉及超期/临期批次时，必须点明批次号及进货供应商，提示从源头换批或换供。\n"
         "4. 篇幅红线：最终回复严格控制在 180 字以内（1句核心判断 + 2-3条带数字短句 + 1句已排除项），下方会自动挂载审批卡与 Todo。"
     )
 

@@ -94,10 +94,10 @@
                   <span class="ai-link-tag hidden" data-ai-tag="funnel_reviews">AI关联</span>
                 </span>
               </button>
-              <button class="rail-item" data-view="marketing" title="营销中心与竞品">
+              <button class="rail-item" data-view="marketing" title="营销投放与同品类大盘对标">
                 <span class="rail-left">
                   <span class="rail-svg" data-svg="megaphone"></span>
-                  <span class="rail-text">营销竞品</span>
+                  <span class="rail-text">营销与大盘</span>
                 </span>
                 <span class="rail-right">
                   <span class="ai-link-tag hidden" data-ai-tag="marketing">AI关联</span>
@@ -139,7 +139,7 @@
                   </button>
                   <h1 class="hero-title">早安，主理人。想看哪块经营情况？</h1>
                   <p class="hero-subtitle">
-                    已实时连接门店漏斗、顾客口碑、品控台账与投流竞品。<br />直接用口语提问，系统会按线索分叉取数并逐步展开证据。
+                    已实时连接抖音门店漏斗、顾客口碑、品控台账与同品类脱敏大盘。<br />支持自主上传外部平台经营表并按线索分叉取数。
                   </p>
                 </div>
 
@@ -242,10 +242,10 @@
             <div class="manual-page">
               <div class="manual-header">
                 <div>
-                  <h2>生意中 · 经营漏斗、周卡资产与顾客评价</h2>
-                  <p>实时观测核心单品动销、周卡/月卡留存复购以及近期顾客评价明细。</p>
+                  <h2>生意中 · 经营口径接入、漏斗与口碑</h2>
+                  <p>默认展示抖音本地生活原生数据；可自主上传美团/饿了么近 30 天经营报表，由 AI 自动解析并按需开关合并。</p>
                 </div>
-                <button class="accent-btn ask-module-btn" data-prompt="近7天全渠道经营漏斗和差评口碑具体卡在哪个环节？">
+                <button class="accent-btn ask-module-btn" data-prompt="近7天门店经营漏斗和差评口碑具体卡在哪个环节？">
                   让 AI 解读漏斗与口碑
                 </button>
               </div>
@@ -253,16 +253,16 @@
             </div>
           </section>
 
-          <!-- VIEW 5: MARKETING & COMPETITORS -->
+          <!-- VIEW 5: MARKETING & ANONYMIZED BENCHMARK -->
           <section id="view-marketing" class="stage-view">
             <div class="manual-page">
               <div class="manual-header">
                 <div>
-                  <h2>营销推手与周边同行参考</h2>
-                  <p>千川投放效率、优惠券与达人核销，以及周边 500 米竞品最新套餐价格动态。</p>
+                  <h2>营销推手与同品类脱敏大盘对标</h2>
+                  <p>查看本店千川/本地推/随心团自有投放效率，并按品类、商圈范围、价格带与周期对比脱敏大盘分位（均值/中位数/排名，严守隐私边界）。</p>
                 </div>
-                <button class="accent-btn ask-module-btn" data-prompt="近7天千川投流、达人合作和周边竞品对我们生意有影响吗？">
-                  让 AI 诊断投流与竞品
+                <button class="accent-btn ask-module-btn" data-prompt="近7天千川投流、达人合作与同品类大盘对标情况如何？">
+                  让 AI 诊断投流与大盘
                 </button>
               </div>
               <div id="manual-marketing-content"></div>
@@ -313,6 +313,20 @@
         <button id="drawer-reset-all-btn" class="danger-ghost-btn" title="还原默认剧本A、清空Todo与故障开关并回到首页">全部归零</button>
       </div>
     </aside>
+  </div>
+
+  <!-- External Platform 30d Import Modal -->
+  <div id="import-modal-overlay" class="modal-overlay hidden">
+    <div class="glass-modal" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
+      <div class="modal-head">
+        <div>
+          <h3 id="import-modal-title">上传外部平台近 30 天经营数据（AI 自动解析）</h3>
+          <p>平台间数据彼此隔离：仅由商家自主导出并上传本人门店账单后，系统方可通过 AI 清洗字段并合并计算。</p>
+        </div>
+        <button id="close-import-modal-btn" class="icon-close-btn" title="关闭">✕</button>
+      </div>
+      <div id="import-modal-body" class="modal-body"></div>
+    </div>
   </div>
 
   <!-- macOS HUD Toast -->

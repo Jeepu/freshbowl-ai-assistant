@@ -80,10 +80,10 @@ def analyze_intent_and_slots(
         and any(k in msg for k in ["过期", "临期", "超时", "批次", "开盒", "保质期"])
     ):
         question_focus = "batch_detail"
-    elif any(k in msg for k in ["轻氧沙拉", "绿洲轻食", "元气碗", "竞品", "同行"]) and any(
-        k in msg for k in ["怎么回事", "什么情况", "动作", "降价", "促销", "影响", "怎么样"]
+    elif any(k in msg for k in ["大盘", "榜单", "排名", "分位", "中位数", "均价", "价格带", "同行", "竞品"]) and any(
+        k in msg for k in ["怎么回事", "什么情况", "如何", "对比", "对标", "降价", "内卷", "影响", "怎么样", "排名"]
     ):
-        question_focus = "competitor_detail"
+        question_focus = "benchmark_detail"
     elif sku_focus and any(k in msg for k in ["怎么样", "如何", "卖得", "表现", "情况", "数据", "卖不动", "下滑"]):
         question_focus = "sku_specific"
     elif any(k in msg for k in ["下雨", "大雨", "强降雨", "置休", "运力"]):
@@ -96,8 +96,8 @@ def analyze_intent_and_slots(
         intent = "ingredient_check"
     elif any(k in msg for k in ["差评", "评论", "评价", "口碑", "星级", "投诉"]):
         intent = "review_check"
-    elif question_focus == "competitor_detail" or any(
-        k in msg for k in ["千川", "广告", "投流", "达人", "竞品", "同行", "优惠券", "营销", "轻氧"]
+    elif question_focus == "benchmark_detail" or any(
+        k in msg for k in ["千川", "本地推", "广告", "投流", "达人", "大盘", "榜单", "同行", "竞品", "优惠券", "营销"]
     ):
         intent = "marketing_check"
     elif question_focus == "channel_compare":
@@ -241,10 +241,11 @@ def decide_branch_from_round1(
         weather_signal = bool(weather.get("had_rain_pause")) and (rev_pct is not None and -10.0 < rev_pct <= 2.0)
 
         if intent == "channel_compare" or qfocus == "channel_compare":
-            deliv = f.get("channels", {}).get("delivery", {})
-            dine = f.get("channels", {}).get("dine_in", {})
-            d_pct = _pct_change(deliv.get("revenue"), deliv.get("prev_revenue"))
-            i_pct = _pct_change(dine.get("revenue"), dine.get("prev_revenue"))
+            ch_vals = list(f.get("channels", {}).values())
+            ch_summary = "、".join(
+                f"{c.get('label', '')}({_pct_change(c.get('revenue'), c.get('prev_revenue')):+}%)"
+                for c in ch_vals
+            )
             next_tool_names = ["query_reviews_feedback"]
             if retention_signal:
                 next_tool_names.append("query_ingredient_ledger")
@@ -252,8 +253,8 @@ def decide_branch_from_round1(
                 next_tool_names.append("query_marketing_and_competitors")
             branch_type = "channel_drill"
             branch_reason = (
-                f"第 1 轮漏斗显示外卖营收环比 {d_pct:+}%、堂食/自提环比 {i_pct:+}%，"
-                "分叉回流 Node 3 补查分渠道评价反馈以核对双渠道体验差异。"
+                f"第 1 轮漏斗显示当前活跃口径分渠道表现：{ch_summary}，"
+                "分叉回流 Node 3 补查分渠道评价反馈以核对双端体验差异。"
             )
             skipped_reason = "按渠道比较问题按需补查，跳过无关维度。"
 
@@ -273,7 +274,7 @@ def decide_branch_from_round1(
                     branch_type = "acquisition_marketing"
                     branch_reason = (
                         f"「{sku_focus}」掉量但老客复购稳定({f['repeat_rate']}%)，前端进店({visit_pp:+}pp)与新客({new_pct:+}%)下滑明显，"
-                        "分叉回流 Node 3 定向核查投流与竞品分流。"
+                        "分叉回流 Node 3 定向核查投流效率与同品类大盘价格带变化。"
                     )
                 else:
                     next_tool_names = ["query_reviews_feedback", "query_ingredient_ledger"]
@@ -293,7 +294,7 @@ def decide_branch_from_round1(
             branch_type = "multi_domain"
             branch_reason = (
                 f"漏斗同时出现老客留存暴跌（复购 {repeat_pp:+}pp / 周卡续费 {pass_pp:+}pp）与前端拉新恶化（新客 {new_pct:+}% / 进店 {visit_pp:+}pp），"
-                "动态并行分叉补查评价口碑、品控台账与营销竞品。"
+                "动态并行分叉补查评价口碑、品控台账与投流大盘。"
             )
             skipped_reason = "双侧均存在显著异动，已全量调度关联域。"
 
@@ -304,14 +305,14 @@ def decide_branch_from_round1(
                 f"发现老客复购({repeat_pp:+}pp)与周卡续费({pass_pp:+}pp)暴跌，或核心爆品显著掉量，而前端曝光进店稳定；"
                 "分叉回流 Node 3 定向追加评价反馈与品控原料台账。"
             )
-            skipped_reason = "前端拉新指标平稳，本轮跳过千川投流与竞品模块。"
+            skipped_reason = "前端拉新指标平稳，本轮跳过千川投流与同品类大盘模块。"
 
         elif acquisition_signal:
             next_tool_names = ["query_marketing_and_competitors"]
             branch_type = "acquisition_marketing"
             branch_reason = (
                 f"老客复购({f['repeat_rate']}%)与周卡续费({f['pass_renewal_rate']}%)保持稳健，但曝光进店({visit_pp:+}pp)及新客首单({new_pct:+}%)骤降；"
-                "分叉回流 Node 3 定向追加千川投流与周边竞品监控。"
+                "分叉回流 Node 3 定向追加千川投流与同品类脱敏大盘对标。"
             )
             skipped_reason = "老客留存稳健，本轮暂不查品控台账与大盘差评明细。"
 
@@ -322,7 +323,7 @@ def decide_branch_from_round1(
                 f"近7天大盘仅微跌 {rev_pct}%，且监测到昨日强降雨置休 {weather.get('pause_minutes', 0)} 分钟；"
                 "分叉回流 Node 3 仅追加评价口碑核对配送延迟反馈。"
             )
-            skipped_reason = "非系统性经营衰退，跳过品控全表与竞品扫描以防止过度归因。"
+            skipped_reason = "非系统性经营衰退，跳过品控全表与营销大盘扫描以防止过度归因。"
 
         elif rev_pct is not None and rev_pct <= -10.0:
             next_tool_names = [
@@ -332,7 +333,7 @@ def decide_branch_from_round1(
             ]
             branch_type = "multi_domain"
             branch_reason = (
-                f"近7天整体营收下滑 {rev_pct}%，但单靠漏斗尚不能收敛到单一断点，动态并行补查评价、品控与投流竞品全维度线索。"
+                f"近7天整体营收下滑 {rev_pct}%，但单靠漏斗尚不能收敛到单一断点，动态并行补查评价、品控与投流大盘全维度线索。"
             )
         else:
             next_tool_names = []
@@ -378,17 +379,17 @@ def decide_branch_from_round1(
 
     elif "query_marketing_and_competitors" in round1_results:
         mkt = round1_results["query_marketing_and_competitors"]["data"]["marketing"]
-        comps = round1_results["query_marketing_and_competitors"]["data"].get("competitors", [])
+        bench = round1_results["query_marketing_and_competitors"]["data"].get("market_benchmark") or {}
         ctr_pct = _pct_change(mkt["ad_ctr"], mkt["prev_ad_ctr"])
-        has_promo = any(c.get("promo_active") for c in comps)
-        if qfocus == "competitor_detail" or has_promo or mkt["ad_roi"] < 1.8 or (ctr_pct is not None and ctr_pct <= -25.0):
+        has_price_war = bool(bench.get("price_war_active") or bench.get("median_bundle_price", 99) <= 33.5)
+        if qfocus == "benchmark_detail" or has_price_war or mkt["ad_roi"] < 1.8 or (ctr_pct is not None and ctr_pct <= -25.0):
             next_tool_names = ["query_business_funnel"]
             branch_type = "marketing_to_funnel"
-            branch_reason = "已获取投流与周边竞品最新动作，分叉回流 Node 3 补查门店进店率与新客首单转化以量化真实影响。"
+            branch_reason = "已获取自身投流与同品类脱敏大盘对标，分叉回流 Node 3 补查门店进店率与新客首单转化以量化真实影响。"
         else:
             next_tool_names = []
             branch_type = "healthy_complete"
-            branch_reason = "千川投流效率与周边竞品价格带均平稳，无需追加漏斗查表。"
+            branch_reason = "千川投流效率与同商圈大盘价格带均平稳，无需追加漏斗查表。"
 
     next_tool_calls = [_make_tool_call(name, slots) for name in next_tool_names]
     used_set = set(round1_results.keys()) | set(next_tool_names)
@@ -611,7 +612,7 @@ def evaluate_findings(tool_results: Dict[str, Dict[str, Any]], slots: Dict[str, 
     mkt_res = tool_results.get("query_marketing_and_competitors")
     if mkt_res and mkt_res.get("status") == "ok":
         m = mkt_res["data"]["marketing"]
-        comps = mkt_res["data"].get("competitors", [])
+        bench = mkt_res["data"].get("market_benchmark") or {}
         ctr_pct = _pct_change(m["ad_ctr"], m["prev_ad_ctr"])
         roi_pct = _pct_change(m["ad_roi"], m["prev_ad_roi"])
         kol_pct = _pct_change(m["kol_orders"], m["prev_kol_orders"])
@@ -635,7 +636,7 @@ def evaluate_findings(tool_results: Dict[str, Dict[str, Any]], slots: Dict[str, 
             "prev_coupon_redemption_rate": m["prev_coupon_redemption_rate"],
             "festival_note": m.get("festival_note", ""),
         }
-        computed["competitors"] = comps
+        computed["market_benchmark"] = bench
 
         break_even = m.get("break_even_roi", 1.65)
         net_roi = m.get("net_roi", 1.5)
@@ -652,20 +653,24 @@ def evaluate_findings(tool_results: Dict[str, Dict[str, Any]], slots: Dict[str, 
         else:
             healthy_dimensions.append(f"千川投流（CTR {m['ad_ctr']}% / GMV ROI {m['ad_roi']} / 净ROI {net_roi}）处于健康区")
 
-        active_promos = [c for c in comps if c.get("promo_active") and c.get("price", 999) <= 32.0]
-        if active_promos:
-            c0 = active_promos[0]
+        med_price = bench.get("median_bundle_price", 38.0)
+        p25_price = bench.get("p25_bundle_price", 35.0)
+        pool_n = bench.get("sample_pool_size", 18)
+        if bench and (bench.get("price_war_active") or med_price <= 33.5):
             anomalies.append(
                 {
                     "code": "competitor_price_pressure",
                     "severity": "critical",
                     "domain": "marketing",
-                    "title": f"周边竞品「{c0['name']}」低价促销分流（¥{c0['price']}）",
-                    "detail": c0["promo_detail"],
+                    "title": f"同商圈轻食大盘低价内卷（中位价 ¥{med_price} / P25 ¥{p25_price}）",
+                    "detail": (
+                        f"脱敏样本池（{pool_n} 家同品类）中 {bench.get('low_price_bundle_share_pct', 64)}% 门店推低价引流套餐，"
+                        f"本店主力套餐 ¥{bench.get('store_avg_bundle_price', 39.0)} 高于商圈中位价 ¥{round(bench.get('store_avg_bundle_price', 39.0) - med_price, 1)}。"
+                    ),
                 }
             )
-        elif comps:
-            healthy_dimensions.append("周边 500 米主要竞品价格带稳定，暂无突发低价战冲击")
+        elif bench:
+            healthy_dimensions.append(f"同商圈 500 米轻食大盘价格带稳定（中位价 ¥{med_price} / P25 ¥{p25_price}），暂无低价内卷冲击")
 
     codes = {a["code"] for a in anomalies}
     primary_causes: List[str] = []
@@ -711,11 +716,11 @@ def evaluate_findings(tool_results: Dict[str, Dict[str, Any]], slots: Dict[str, 
 
     if "ad_efficiency_drop" in codes or "competitor_price_pressure" in codes:
         if "ad_efficiency_drop" in codes and "competitor_price_pressure" in codes:
-            primary_causes.append("千川投流素材老化（CTR/净ROI 双双跌破盈亏线）叠加竞品 ¥29.9 低价套餐截流，造成新客转化断层")
+            primary_causes.append("千川投流素材老化（CTR/净ROI 双双跌破盈亏线）叠加 500m 轻食大盘中位价下探至 ¥32.5（P25 ¥29.9），造成新客转化断层")
         elif "ad_efficiency_drop" in codes:
             primary_causes.append("千川投放素材疲软与达人断档，净ROI 跌破盈亏线导致获客亏损")
         else:
-            primary_causes.append("周边竞品上线低价引流套餐，对本店新客价格带形成明显分流")
+            primary_causes.append("同商圈轻食大盘低价套餐占比升至 64%，对本店 ¥39 主力价格带形成新客分流")
 
         actions.extend(
             [
@@ -730,9 +735,9 @@ def evaluate_findings(tool_results: Dict[str, Dict[str, Any]], slots: Dict[str, 
                 {
                     "id": "act-launch-hook-bundle",
                     "action_type": "create_hook_bundle",
-                    "priority": "P1 · 差异化保毛利对冲",
+                    "priority": "P1 · 对标大盘中位价保毛利",
                     "title": "上线「¥32.9 新客体验碗 + 免费加半蛋」限量200单",
-                    "detail": "仅限新客首单，扣平台费19.5%及食材加蛋成本(¥14.1)后单均毛利仍约 ¥12.4，不打亏本价格战。",
+                    "detail": "锚定 500m 大盘 ¥32.5 中位价吸引新客，扣平台费19.5%及食材加蛋成本(¥14.1)后单均毛利仍约 ¥12.4，不打亏本价格战。",
                     "impact": "单均毛利约 ¥12.4 · 总补贴封顶 ¥600",
                 },
             ]
@@ -830,7 +835,7 @@ def build_ui_directives(
         primary_widget = "ingredients" if "query_ingredient_ledger" in tool_results else "funnel"
     elif intent == "review_check":
         primary_widget = "reviews" if "query_reviews_feedback" in tool_results else "funnel"
-    elif intent == "marketing_check" or qfocus == "competitor_detail":
+    elif intent == "marketing_check" or qfocus == "benchmark_detail":
         primary_widget = "marketing" if "query_marketing_and_competitors" in tool_results else "funnel"
     else:
         primary_widget = "funnel" if "query_business_funnel" in tool_results else "reviews"
@@ -911,9 +916,9 @@ def build_ui_directives(
                 {
                     "widget": "marketing",
                     "tone": "alert",
-                    "badge": "投流/竞品异动",
-                    "text": "营销与竞品雷达检测到千川效率骤降或周边低价截流，要展开投放数据与竞品对比表吗？",
-                    "button_label": "展开投流与竞品对比",
+                    "badge": "投流/大盘异动",
+                    "text": "营销与同品类大盘检测到千川效率骤降或大盘中位价下探，要展开投放数据与脱敏大盘对标吗？",
+                    "button_label": "展开投流与大盘对标",
                 }
             )
         else:
@@ -921,9 +926,9 @@ def build_ui_directives(
                 {
                     "widget": "marketing",
                     "tone": "normal",
-                    "badge": "投流正常",
-                    "text": "千川投流与周边竞品目前均无异常波动，要展开明细核对吗？",
-                    "button_label": "查看营销与竞品",
+                    "badge": "投流/大盘平稳",
+                    "text": "千川投流与同商圈 500 米轻食大盘价格带均无异常，要展开明细核对吗？",
+                    "button_label": "查看营销与大盘",
                 }
             )
 

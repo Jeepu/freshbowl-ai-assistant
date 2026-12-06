@@ -36,6 +36,12 @@ const state = {
   clientLlmMode: "local",
   clientApiKey: "",
   reviewFilter: "all",
+  benchmarkFilters: {
+    category: "salad",
+    radius: "500m",
+    price_band: "30_45",
+    period: "7d_all",
+  },
   aiLinkedViews: new Set(),
   isSending: false,
 };
@@ -588,7 +594,10 @@ async function sendMessage(textOverride) {
   const text = (textOverride ?? input.value).trim();
   if (!text) return;
 
-  if (!textOverride) input.value = "";
+  if (!textOverride) {
+    input.value = "";
+    input.style.height = "32px";
+  }
   state.isSending = true;
   document.getElementById("send-btn").disabled = true;
 
@@ -1195,36 +1204,42 @@ function buildMarketingWidgetHtml(toolRes, highlights) {
   if (toolRes.status !== "ok") {
     return `
       <div class="ev-card alert-border" id="widget-marketing">
-        <div class="ev-card-head"><div class="ev-card-title">千川投流与同行对比</div><span class="tag-pill red">工具异常已降级</span></div>
+        <div class="ev-card-head"><div class="ev-card-title">千川投流与同品类脱敏大盘</div><span class="tag-pill red">工具异常已降级</span></div>
         <p style="font-size:13px;color:var(--red);">${escapeHtml(toolRes.error)}</p>
       </div>
     `;
   }
   const m = toolRes.data.marketing;
-  const comps = toolRes.data.competitors || [];
+  const bench = toolRes.data.market_benchmark;
   const ctrPct = pctDiff(m.ad_ctr, m.prev_ad_ctr);
   const isHot = highlights.has("ad_efficiency_drop") || highlights.has("competitor_price_pressure");
 
-  const compRows = comps
-    .map(
-      (c) => `
+  const benchRows = (bench?.metrics || [])
+    .slice(0, 4)
+    .map((row) => {
+      const unitPrefix = row.unit === "¥" ? "¥" : "";
+      const unitSuffix = row.unit === "%" ? "%" : "";
+      const pillCls = row.status === "healthy" ? "green" : row.status === "alert" ? "amber" : "red";
+      return `
       <tr>
-        <td><strong>${escapeHtml(c.name)}</strong> (${c.distance_m}m)</td>
-        <td>${escapeHtml(c.hero_bundle)}</td>
-        <td><strong>¥${c.price}</strong></td>
-        <td>${c.promo_active ? `<span class="tag-pill red">低价促销中</span> ` : ""}${escapeHtml(c.promo_detail)}</td>
+        <td><strong>${escapeHtml(row.label)}</strong></td>
+        <td><strong>${unitPrefix}${row.store_val}${unitSuffix}</strong></td>
+        <td>第 ${row.rank}/${row.pool_size} 位</td>
+        <td>${unitPrefix}${row.avg}${unitSuffix}</td>
+        <td>${unitPrefix}${row.median}${unitSuffix}</td>
+        <td><span class="tag-pill ${pillCls}">${escapeHtml(row.percentile_text)}</span></td>
       </tr>
-    `
-    )
+    `;
+    })
     .join("");
 
   return `
     <div class="ev-card ${isHot ? "alert-border" : ""}" id="widget-marketing">
       <div class="ev-card-head">
-        <div class="ev-card-title">千川投流、营销核销与周边竞品</div>
+        <div class="ev-card-title">自有投流与同品类脱敏大盘对标</div>
         <div class="ev-head-actions">
           <span class="tag-pill ${m.ad_roi < 1.8 ? "red" : "blue"}">GMV ROI ${m.ad_roi} · 净ROI ${m.net_roi ?? 1.5}</span>
-          <button class="goto-module-btn" data-jump-view="marketing">前往「营销竞品」完整页 →</button>
+          <button class="goto-module-btn" data-jump-view="marketing">前往「营销与大盘」多维筛选 →</button>
         </div>
       </div>
       <div class="kpi-grid">
@@ -1234,25 +1249,30 @@ function buildMarketingWidgetHtml(toolRes, highlights) {
           <div class="kpi-delta ${ctrPct <= -20 ? "down" : "flat"}">较上期 ${ctrPct}%</div>
         </div>
         <div class="kpi-box ${m.ad_roi < 1.8 ? "hot" : ""}">
-          <div class="kpi-label">投放 ROI</div>
-          <div class="kpi-val">${m.ad_roi}</div>
+          <div class="kpi-label">投放 GMV / 净ROI</div>
+          <div class="kpi-val">${m.ad_roi} / ${m.net_roi ?? 1.5}</div>
           <div class="kpi-delta ${m.ad_roi < 1.8 ? "down" : "flat"}">上期 ${m.prev_ad_roi}</div>
         </div>
         <div class="kpi-box">
-          <div class="kpi-label">优惠券核销率</div>
-          <div class="kpi-val">${m.coupon_redemption_rate}%</div>
-          <div class="kpi-delta flat">上期 ${m.prev_coupon_redemption_rate}%</div>
+          <div class="kpi-label">大盘套餐中位价</div>
+          <div class="kpi-val">¥${bench?.median_bundle_price ?? 38.0}</div>
+          <div class="kpi-delta ${bench?.price_war_active ? "down" : "flat"}">P25 低线 ¥${bench?.p25_bundle_price ?? 35.0}</div>
         </div>
         <div class="kpi-box">
-          <div class="kpi-label">达人探店核销</div>
-          <div class="kpi-val">${m.kol_orders} 单</div>
-          <div class="kpi-delta flat">上期 ${m.prev_kol_orders} 单</div>
+          <div class="kpi-label">500m 样本池综合排名</div>
+          <div class="kpi-val">第 ${bench?.overall_rank ?? "-"}/${bench?.sample_pool_size ?? 18} 位</div>
+          <div class="kpi-delta flat">达人 ${m.kol_orders} 单 · 脱敏聚合</div>
         </div>
       </div>
-      <table class="clean-table">
-        <thead><tr><th>周边同行</th><th>主打套餐</th><th>售价</th><th>当前动态</th></tr></thead>
-        <tbody>${compRows}</tbody>
-      </table>
+      ${
+        benchRows
+          ? `<div style="font-size:11.5px;color:var(--text-muted);margin-bottom:6px;">${escapeHtml(bench.privacy_note || "")}</div>
+             <table class="clean-table">
+               <thead><tr><th>对标指标</th><th>本店</th><th>Rank</th><th>均值</th><th>中位数</th><th>分位状态</th></tr></thead>
+               <tbody>${benchRows}</tbody>
+             </table>`
+          : ""
+      }
     </div>
   `;
 }
@@ -1455,14 +1475,118 @@ function renderIngredientsPage() {
   });
 }
 
+function openImportModal(defaultPlatform) {
+  const overlay = document.getElementById("import-modal-overlay");
+  const body = document.getElementById("import-modal-body");
+  if (!overlay || !body) return;
+  const targetPlat = defaultPlatform === "eleme" ? "eleme" : "meituan";
+  const sources = state.snapshot?.data?.channel_sources || {};
+
+  const renderModal = (plat, isParsing, parseStageText) => {
+    const src = sources[plat] || {};
+    const sampleName = src.default_file_name || (plat === "meituan" ? "美团商家版_近30天经营明细_1129.csv" : "饿了么商家后台_近30天账单_1129.csv");
+    body.innerHTML = `
+      <div>
+        <div class="kpi-label" style="margin-bottom:6px;">选择待导入的外卖平台</div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="filter-pill ${plat === "meituan" ? "active" : ""}" data-imp-plat="meituan">美团外卖（商家导出表）</button>
+          <button type="button" class="filter-pill ${plat === "eleme" ? "active" : ""}" data-imp-plat="eleme">饿了么（商家账单表）</button>
+        </div>
+      </div>
+
+      <div class="upload-dropzone">
+        <div style="font-size:12.5px;font-weight:600;">选择本人门店近 30 天导出的 CSV / Excel 经营报表</div>
+        <div style="font-size:11.5px;color:var(--text-secondary);">支持美团商家版「营业统计」、饿了么「近30天账单与评价导出」，仅在当前访客会话内存中解析合并。</div>
+        <input id="imp-file-input" type="file" accept=".csv,.xlsx,.xls,.json" class="mac-input" style="font-size:12px;" />
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:4px;">
+          <span style="font-size:11.5px;color:var(--text-muted);">演示快捷样本：<code>${escapeHtml(sampleName)}</code></span>
+          <button type="button" id="imp-use-sample-btn" class="accent-btn" ${isParsing ? "disabled" : ""}>${isParsing ? "AI 正在解析中..." : "上传并 AI 解析近30天数据"}</button>
+        </div>
+      </div>
+
+      ${
+        isParsing
+          ? `<div class="parse-steps">
+               <div>● Step 1/3：识别平台表头与日期口径（${escapeHtml(parseStageText)}）</div>
+               <div>● Step 2/3：AI 对齐订单、净毛利与退单损耗字段</div>
+               <div>● Step 3/3：写入经营口碑看板并开启该平台数据开关</div>
+             </div>`
+          : ""
+      }
+    `;
+
+    body.querySelectorAll("[data-imp-plat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!isParsing) renderModal(btn.dataset.impPlat, false, "");
+      });
+    });
+
+    const startImport = async (chosenFileName) => {
+      renderModal(plat, true, chosenFileName);
+      await new Promise((r) => setTimeout(r, 520));
+      state.snapshot = await apiPost("/api/channels/import", {
+        platform: plat,
+        file_name: chosenFileName,
+      });
+      closeImportModal();
+      syncChromeUI();
+      renderFunnelReviewsPage();
+      checkStaleBanner();
+      const shortName = plat === "meituan" ? "美团外卖" : "饿了么";
+      showToast(`已通过 AI 解析「${chosenFileName}」并合并 ${shortName} 近30天数据`);
+    };
+
+    const fileInput = body.querySelector("#imp-file-input");
+    fileInput.addEventListener("change", () => {
+      const fObj = fileInput.files && fileInput.files[0];
+      if (fObj) startImport(fObj.name);
+    });
+
+    body.querySelector("#imp-use-sample-btn").addEventListener("click", () => {
+      const fObj = fileInput.files && fileInput.files[0];
+      startImport(fObj ? fObj.name : sampleName);
+    });
+  };
+
+  renderModal(targetPlat, false, "");
+  overlay.classList.remove("hidden");
+}
+
+function closeImportModal() {
+  const overlay = document.getElementById("import-modal-overlay");
+  if (overlay) overlay.classList.add("hidden");
+}
+
 function renderFunnelReviewsPage() {
   const f = state.snapshot.data.funnel;
   const r = state.snapshot.data.reviews;
+  const sources = state.snapshot.data.channel_sources || {};
+  const mt = sources.meituan || {};
+  const el = sources.eleme || {};
   const revPct = pctDiff(f.revenue, f.prev_revenue);
   const netPct = pctDiff(f.net_profit, f.prev_net_profit);
   const newPct = pctDiff(f.new_customer_orders, f.prev_new_customer_orders);
   const repPp = ppDiff(f.repeat_rate, f.prev_repeat_rate);
   const passPp = ppDiff(f.pass_renewal_rate, f.prev_pass_renewal_rate);
+
+  const buildExtChipHtml = (key, shortName, src) => {
+    if (!src.imported) {
+      return `
+        <div class="source-chip">
+          <span><strong>${escapeHtml(shortName)}</strong> · <span style="color:var(--text-muted);">未导入（竞对数据不互通）</span></span>
+          <button type="button" class="secondary-btn" data-open-import="${key}" style="padding:3px 9px;font-size:11.5px;">上传30天报表</button>
+        </div>
+      `;
+    }
+    return `
+      <div class="source-chip ${src.enabled ? "active" : ""}">
+        <label class="switch-toggle">
+          <input type="checkbox" data-ext-toggle="${key}" ${src.enabled ? "checked" : ""} />
+          <span><strong>${escapeHtml(shortName)}</strong> · ${src.enabled ? "已合并" : "已暂停"}（${escapeHtml(src.imported_file || "已解析")}）</span>
+        </label>
+      </div>
+    `;
+  };
 
   const chEntries = Object.values(f.channels || {});
   const chHtml = chEntries
@@ -1484,6 +1608,13 @@ function renderFunnelReviewsPage() {
       `;
     })
     .join("");
+
+  const hasAllImported = Boolean(mt.imported && el.imported);
+  const complianceHint = !hasAllImported
+    ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:8px;line-height:1.5;">
+         提示：平台间竞对数据默认隔离，因此上方默认仅呈现<strong>纯抖音原生经营数据</strong>；通过上方按钮自主上传美团 / 饿了么近 30 天报表后，AI 会自动解析并开放一键合并开关。
+       </div>`
+    : "";
 
   const skuRows = f.skus
     .map((s) => {
@@ -1529,6 +1660,23 @@ function renderFunnelReviewsPage() {
     .join("");
 
   document.getElementById("manual-funnel-content").innerHTML = `
+    <div class="source-bar-card">
+      <div class="source-bar-head">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="ev-card-title">数据口径与外部平台自主接入</span>
+          <span class="tag-pill ${(mt.enabled || el.enabled) ? "blue" : "green"}" id="active-scope-badge">${escapeHtml(f.active_scope_label || "纯抖音原生数据（团购 + 随心团）")}</span>
+        </div>
+        <button type="button" id="open-import-modal-btn" class="accent-btn">+ 上传美团 / 饿了么近 30 天数据（AI解析）</button>
+      </div>
+      <div class="source-pills-row">
+        <div class="source-chip active">
+          <span><strong>抖音本地生活</strong> · 原生直连实时同步（默认必选）</span>
+        </div>
+        ${buildExtChipHtml("meituan", "美团外卖", mt)}
+        ${buildExtChipHtml("eleme", "饿了么", el)}
+      </div>
+    </div>
+
     <div class="kpi-grid cols-6" style="margin-bottom:16px;">
       <div class="kpi-box"><div class="kpi-label">7日总营收</div><div class="kpi-val">¥${f.revenue.toLocaleString()}</div><div class="kpi-delta ${revPct <= -10 ? "down" : "flat"}">环比 ${revPct}%</div></div>
       <div class="kpi-box"><div class="kpi-label">估算净毛利</div><div class="kpi-val">¥${(f.net_profit || 0).toLocaleString()}</div><div class="kpi-delta ${netPct <= -15 ? "down" : "flat"}">毛利率 ${f.gross_margin_pct}% (${netPct}%)</div></div>
@@ -1540,12 +1688,13 @@ function renderFunnelReviewsPage() {
 
     <div class="grid-2" style="margin-bottom:16px;">
       <div class="ev-card">
-        <div class="ev-card-title" style="margin-bottom:10px;">近 7 日营业额对比走势</div>
+        <div class="ev-card-title" style="margin-bottom:10px;">近 7 日营业额对比走势（随平台开关实时重算）</div>
         ${buildTrendSvg(f.daily_trend)}
       </div>
       <div class="ev-card">
-        <div class="ev-card-title" style="margin-bottom:10px;">分渠道营收与复购对照（外卖 vs 堂食/自提）</div>
+        <div class="ev-card-title" style="margin-bottom:10px;">分平台与渠道营收对照（${escapeHtml(f.active_scope_label || "纯抖音")}）</div>
         ${chHtml}
+        ${complianceHint}
         <div class="funnel-rows" style="margin-top:12px;">
           <div class="funnel-row"><span>曝光 → 进店</span><div class="bar-track"><div class="bar-fill" style="width:${f.visit_rate}%"></div></div><span>${f.visit_rate}% (前${f.prev_visit_rate}%)</span></div>
           <div class="funnel-row"><span>进店 → 下单</span><div class="bar-track"><div class="bar-fill" style="width:${f.order_conversion_rate}%"></div></div><span>${f.order_conversion_rate}% (前${f.prev_order_conversion_rate}%)</span></div>
@@ -1578,6 +1727,27 @@ function renderFunnelReviewsPage() {
 
   const root = document.getElementById("manual-funnel-content");
   bindChartTooltips(root);
+  root.querySelector("#open-import-modal-btn").addEventListener("click", () => {
+    const defaultPlat = !mt.imported ? "meituan" : !el.imported ? "eleme" : "meituan";
+    openImportModal(defaultPlat);
+  });
+  root.querySelectorAll("[data-open-import]").forEach((btn) => {
+    btn.addEventListener("click", () => openImportModal(btn.dataset.openImport));
+  });
+  root.querySelectorAll("[data-ext-toggle]").forEach((cb) => {
+    cb.addEventListener("change", async () => {
+      const plat = cb.dataset.extToggle;
+      state.snapshot = await apiPost("/api/channels/toggle", {
+        platform: plat,
+        enabled: cb.checked,
+      });
+      syncChromeUI();
+      renderFunnelReviewsPage();
+      checkStaleBanner();
+      const label = plat === "meituan" ? "美团外卖" : "饿了么";
+      showToast(cb.checked ? `已将「${label}」数据合并至当前经营视图` : `已取消合并「${label}」，还原为当前勾选口径`);
+    });
+  });
   root.querySelectorAll("[data-rev-filter]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.reviewFilter = btn.dataset.revFilter;
@@ -1589,10 +1759,135 @@ function renderFunnelReviewsPage() {
   });
 }
 
+function computeFilteredBenchmark(baseBench, filters) {
+  const b = baseBench || {};
+  const f = filters || { category: "salad", radius: "500m", price_band: "30_45", period: "7d_all" };
+  const isDefault = f.category === "salad" && f.radius === "500m" && f.price_band === "30_45" && f.period === "7d_all";
+
+  const catMeta = {
+    salad: { label: "轻食沙拉（同细分）", poolMult: 1.0, priceDelta: 0, ctrDelta: 0, visitDelta: 0, repDelta: 0 },
+    healthy_meal: { label: "健康简餐 / 能量碗", poolMult: 1.6, priceDelta: -1.6, ctrDelta: 0.2, visitDelta: 0.4, repDelta: -1.1 },
+    all_catering: { label: "全餐饮大盘", poolMult: 3.4, priceDelta: -5.2, ctrDelta: 0.4, visitDelta: 1.1, repDelta: -2.8 },
+  }[f.category] || { label: "轻食沙拉（同细分）", poolMult: 1.0, priceDelta: 0, ctrDelta: 0, visitDelta: 0, repDelta: 0 };
+
+  const radMeta = {
+    "500m": { label: "500米核心圈", poolMult: 1.0, priceDelta: 0, ctrDelta: 0 },
+    "1000m": { label: "1000米写字楼圈", poolMult: 1.9, priceDelta: -0.6, ctrDelta: -0.1 },
+    "3000m": { label: "3公里商圈", poolMult: 3.6, priceDelta: -1.8, ctrDelta: -0.2 },
+  }[f.radius] || { label: "500米核心圈", poolMult: 1.0, priceDelta: 0, ctrDelta: 0 };
+
+  const bandMeta = {
+    "30_45": { label: "¥30-45 同价位", poolMult: 1.0, priceDelta: 0, lowShareDelta: 0 },
+    "20_35": { label: "¥20-35 性价比", poolMult: 1.15, priceDelta: -5.2, lowShareDelta: 18 },
+    all_price: { label: "全客单价带", poolMult: 1.45, priceDelta: -1.2, lowShareDelta: 6 },
+  }[f.price_band] || { label: "¥30-45 同价位", poolMult: 1.0, priceDelta: 0, lowShareDelta: 0 };
+
+  const perMeta = {
+    "7d_all": { label: "近7天 · 全天", visitDelta: 0, ctrDelta: 0, wowDelta: 0 },
+    "7d_lunch": { label: "近7天 · 午市高峰", visitDelta: 1.5, ctrDelta: 0.35, wowDelta: 1.1 },
+    "30d_all": { label: "近30天 · 全天", visitDelta: 0.3, ctrDelta: 0.1, wowDelta: 0.8 },
+  }[f.period] || { label: "近7天 · 全天", visitDelta: 0, ctrDelta: 0, wowDelta: 0 };
+
+  const basePool = b.sample_pool_size || 18;
+  const poolSize = isDefault
+    ? basePool
+    : Math.max(12, Math.round(basePool * catMeta.poolMult * radMeta.poolMult * bandMeta.poolMult));
+
+  const clampNum = (v, d = 1) => Number(v.toFixed(d));
+  const avgPrice = isDefault ? (b.avg_bundle_price ?? 38.6) : clampNum(Math.max(22, (b.avg_bundle_price ?? 38.6) + catMeta.priceDelta + radMeta.priceDelta + bandMeta.priceDelta));
+  const medianPrice = isDefault ? (b.median_bundle_price ?? 38.0) : clampNum(Math.max(21, (b.median_bundle_price ?? 38.0) + catMeta.priceDelta + radMeta.priceDelta + bandMeta.priceDelta));
+  const p25Price = isDefault ? (b.p25_bundle_price ?? 35.0) : clampNum(Math.max(18, (b.p25_bundle_price ?? 35.0) + catMeta.priceDelta + radMeta.priceDelta + bandMeta.priceDelta));
+  const lowShare = isDefault ? (b.low_price_bundle_share_pct ?? 18) : Math.max(8, Math.min(88, (b.low_price_bundle_share_pct ?? 18) + bandMeta.lowShareDelta + (f.category === "all_catering" ? 12 : 0)));
+
+  const metrics = (b.metrics || []).map((row) => {
+    if (isDefault) return row;
+    let avg = row.avg;
+    let median = row.median;
+    let top20 = row.top20;
+    if (row.key === "exposure_visit_rate") {
+      avg = clampNum(row.avg + catMeta.visitDelta + perMeta.visitDelta);
+      median = clampNum(row.median + catMeta.visitDelta + perMeta.visitDelta);
+      top20 = clampNum(row.top20 + catMeta.visitDelta + perMeta.visitDelta);
+    } else if (row.key === "ad_ctr") {
+      avg = clampNum(row.avg + catMeta.ctrDelta + radMeta.ctrDelta + perMeta.ctrDelta);
+      median = clampNum(row.median + catMeta.ctrDelta + radMeta.ctrDelta + perMeta.ctrDelta);
+      top20 = clampNum(row.top20 + catMeta.ctrDelta + perMeta.ctrDelta);
+    } else if (row.key === "bundle_price") {
+      avg = avgPrice;
+      median = medianPrice;
+      top20 = p25Price;
+    } else if (row.key === "new_orders_wow") {
+      avg = clampNum(row.avg + perMeta.wowDelta);
+      median = clampNum(row.median + perMeta.wowDelta);
+      top20 = clampNum(row.top20 + perMeta.wowDelta);
+    } else if (row.key === "repeat_rate_30d") {
+      avg = clampNum(row.avg + catMeta.repDelta);
+      median = clampNum(row.median + catMeta.repDelta);
+      top20 = clampNum(row.top20 + catMeta.repDelta);
+    }
+
+    const ratio = (b.overall_rank || 10) / Math.max(1, basePool);
+    const diffFromMed = row.higher_better ? row.store_val - median : median - row.store_val;
+    let rowRatio = row.rank / Math.max(1, row.pool_size);
+    if (row.key === "bundle_price") {
+      rowRatio = row.store_val > median + 4 ? 0.82 : row.store_val < median - 2 ? 0.25 : 0.48;
+    } else if (diffFromMed >= 2) {
+      rowRatio = Math.max(0.12, rowRatio - 0.12);
+    } else if (diffFromMed <= -3) {
+      rowRatio = Math.min(0.94, rowRatio + 0.08);
+    }
+    const newRank = Math.max(1, Math.min(poolSize, Math.round(rowRatio * poolSize)));
+    const pctTop = Math.round((newRank / poolSize) * 100);
+    const pctText =
+      row.key === "bundle_price"
+        ? row.store_val > median + 4
+          ? `高于中位 ¥${clampNum(row.store_val - median)}`
+          : "贴近中位价"
+        : pctTop <= 25
+        ? `Top ${pctTop}% 领先`
+        : pctTop <= 55
+        ? `前 ${pctTop}% 中游`
+        : `后 ${Math.max(5, 100 - pctTop + 4)}% 偏弱`;
+
+    return {
+      ...row,
+      avg,
+      median,
+      top20,
+      rank: newRank,
+      pool_size: poolSize,
+      percentile_text: pctText,
+      _baseRatio: ratio,
+    };
+  });
+
+  const overallRank = isDefault
+    ? b.overall_rank || 12
+    : Math.max(1, Math.min(poolSize, Math.round(((b.overall_rank || 12) / Math.max(1, basePool)) * poolSize)));
+  const topPct = Math.round((overallRank / poolSize) * 100);
+  const overallPctLabel = isDefault
+    ? b.overall_percentile_label || `第 ${overallRank} / ${poolSize} 位`
+    : `第 ${overallRank} / ${poolSize} 位（${topPct <= 35 ? `Top ${topPct}%` : topPct <= 60 ? `前 ${topPct}%` : `后 ${Math.max(5, 100 - topPct + 5)}%`}）`;
+
+  return {
+    poolSize,
+    overallRank,
+    overallPctLabel,
+    avgPrice,
+    medianPrice,
+    p25Price,
+    lowShare,
+    sliceLabel: `${catMeta.label} · ${radMeta.label} · ${bandMeta.label} · ${perMeta.label}`,
+    privacyNote: b.privacy_note || "脱敏聚合大盘 · 仅展示同品类排名分位、平均值与中位数，严守平台数据隐私边界",
+    metrics,
+  };
+}
+
 function renderMarketingPage() {
   const d = state.snapshot.data;
   const m = d.marketing;
-  const comps = d.competitors || [];
+  const bench = computeFilteredBenchmark(d.market_benchmark, state.benchmarkFilters);
+  const f = state.benchmarkFilters;
   const campaigns = m.campaigns || [];
   const coupons = m.coupons || [];
   const kols = m.kols || [];
@@ -1628,18 +1923,80 @@ function renderMarketingPage() {
     )
     .join("");
 
-  const compRows = comps
+  const filterGroups = [
+    {
+      dim: "category",
+      label: "对标品类",
+      options: [
+        { id: "salad", text: "轻食沙拉（同细分）" },
+        { id: "healthy_meal", text: "健康简餐 / 能量碗" },
+        { id: "all_catering", text: "全餐饮大盘" },
+      ],
+    },
+    {
+      dim: "radius",
+      label: "商圈范围",
+      options: [
+        { id: "500m", text: "500米核心圈" },
+        { id: "1000m", text: "1000米写字楼圈" },
+        { id: "3000m", text: "3公里商圈" },
+      ],
+    },
+    {
+      dim: "price_band",
+      label: "客单价带",
+      options: [
+        { id: "30_45", text: "¥30-45 同价位" },
+        { id: "20_35", text: "¥20-35 性价比" },
+        { id: "all_price", text: "全客单价带" },
+      ],
+    },
+    {
+      dim: "period",
+      label: "周期时段",
+      options: [
+        { id: "7d_all", text: "近7天 · 全天" },
+        { id: "7d_lunch", text: "近7天 · 午市高峰" },
+        { id: "30d_all", text: "近30天 · 全天" },
+      ],
+    },
+  ];
+
+  const filterBarHtml = filterGroups
     .map(
-      (c) => `
-      <tr class="${c.promo_active ? "row-alert" : ""}">
-        <td><strong>${escapeHtml(c.name)}</strong><br/><span style="color:var(--text-muted);font-size:11px;">距本店 ${c.distance_m}m</span></td>
-        <td>${escapeHtml(c.hero_bundle)}</td>
-        <td><strong>¥${c.price}</strong></td>
-        <td>${c.rating ?? 4.7} 分 · 月销 ${c.monthly_sales ?? 1000}+</td>
-        <td>${c.promo_active ? `<span class="tag-pill red">低价促销中</span> ` : ""}${escapeHtml(c.promo_detail)}<br/><span style="color:var(--text-muted);font-size:11px;">达人：${escapeHtml(c.kol_activity)}</span></td>
-      </tr>
+      (g) => `
+      <div class="bm-filter-row">
+        <span class="bm-filter-label">${escapeHtml(g.label)}</span>
+        <div class="filter-pills-row">
+          ${g.options
+            .map(
+              (opt) =>
+                `<button type="button" class="filter-pill ${f[g.dim] === opt.id ? "active" : ""}" data-bm-dim="${g.dim}" data-bm-val="${opt.id}">${escapeHtml(opt.text)}</button>`
+            )
+            .join("")}
+        </div>
+      </div>
     `
     )
+    .join("");
+
+  const benchRows = bench.metrics
+    .map((row) => {
+      const unitPrefix = row.unit === "¥" ? "¥" : "";
+      const unitSuffix = row.unit === "%" ? "%" : "";
+      const pillCls = row.status === "healthy" ? "green" : row.status === "alert" ? "amber" : "red";
+      return `
+        <tr class="${row.status === "lagging" ? "row-alert" : ""}">
+          <td><strong>${escapeHtml(row.label)}</strong></td>
+          <td><strong>${unitPrefix}${row.store_val}${unitSuffix}</strong></td>
+          <td><strong>第 ${row.rank} / ${row.pool_size} 位</strong></td>
+          <td>${unitPrefix}${row.avg}${unitSuffix}</td>
+          <td>${unitPrefix}${row.median}${unitSuffix}</td>
+          <td>${unitPrefix}${row.top20}${unitSuffix}</td>
+          <td><span class="tag-pill ${pillCls}">${escapeHtml(row.percentile_text)}</span></td>
+        </tr>
+      `;
+    })
     .join("");
 
   document.getElementById("manual-marketing-content").innerHTML = `
@@ -1652,7 +2009,7 @@ function renderMarketingPage() {
 
     <div class="ev-card" style="margin-bottom:16px;">
       <div class="ev-card-head">
-        <div class="ev-card-title">千川 / 本地推在投计划明细</div>
+        <div class="ev-card-title">本店千川 / 本地推 / 随心团在投计划明细</div>
         <span style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(m.festival_note || "")}</span>
       </div>
       <table class="clean-table">
@@ -1679,13 +2036,36 @@ function renderMarketingPage() {
     </div>
 
     <div class="ev-card">
-      <div class="ev-card-title" style="margin-bottom:10px;">周边 600 米轻食同行动态雷达（${comps.length} 家）</div>
+      <div class="ev-card-head">
+        <div class="ev-card-title">同品类脱敏大盘榜单与多维对标</div>
+        <span class="tag-pill blue">当前样本池 ${bench.poolSize} 家</span>
+      </div>
+      <div class="privacy-banner">
+        <span>${escapeHtml(bench.privacyNote)}</span>
+        <span><strong>当前切片：</strong>${escapeHtml(bench.sliceLabel)}</span>
+      </div>
+      <div class="benchmark-filters-grid">
+        ${filterBarHtml}
+      </div>
+      <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px;">
+        <div class="kpi-box"><div class="kpi-label">本店综合排名（Rank）</div><div class="kpi-val" style="font-size:16px;">${escapeHtml(bench.overallPctLabel)}</div><div class="kpi-delta flat">仅基于同口径均值/中位数测算</div></div>
+        <div class="kpi-box"><div class="kpi-label">大盘主力套餐价格中位数 / 均值</div><div class="kpi-val" style="font-size:16px;">中位 ¥${bench.medianPrice} · 均值 ¥${bench.avgPrice}</div><div class="kpi-delta flat">P25 低价分位 ¥${bench.p25Price}（本店 ¥39.0）</div></div>
+        <div class="kpi-box"><div class="kpi-label">大盘低价引流套餐占比</div><div class="kpi-val" style="font-size:16px;">${bench.lowShare}%</div><div class="kpi-delta flat">聚合统计 · 零单店具名隐私泄露</div></div>
+      </div>
       <table class="clean-table">
-        <thead><tr><th>周边同行</th><th>主打套餐</th><th>售价</th><th>评分 / 月销</th><th>促销与达人动态</th></tr></thead>
-        <tbody>${compRows}</tbody>
+        <thead><tr><th>对标维度</th><th>本店表现</th><th>同品类排名 (Rank)</th><th>大盘均值</th><th>大盘中位数</th><th>Top 20% 标杆</th><th>分位判断</th></tr></thead>
+        <tbody>${benchRows}</tbody>
       </table>
     </div>
   `;
+
+  const root = document.getElementById("manual-marketing-content");
+  root.querySelectorAll("[data-bm-dim]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.benchmarkFilters[btn.dataset.bmDim] = btn.dataset.bmVal;
+      renderMarketingPage();
+    });
+  });
 }
 
 async function renderMcpPage() {
@@ -1719,7 +2099,7 @@ async function renderMcpPage() {
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
           <button class="secondary-btn mcp-test-btn" data-tool="query_ingredient_ledger" data-args='{"status_filter":"abnormal"}'>问豆包：“有临期食材吗？”</button>
           <button class="secondary-btn mcp-test-btn" data-tool="query_business_funnel" data-args='{"date_range":"7d","channel":"all"}'>问豆包：“近7天营收咋样？”</button>
-          <button class="secondary-btn mcp-test-btn" data-tool="query_marketing_and_competitors" data-args='{"date_range":"7d","include_competitors":true}'>问豆包：“竞品降价了吗？”</button>
+          <button class="secondary-btn mcp-test-btn" data-tool="query_marketing_and_competitors" data-args='{"date_range":"7d","include_competitors":true}'>问豆包：“同品类大盘中位价是多少？”</button>
         </div>
         <pre id="mcp-rpc-output" class="code-block" style="max-height:300px;">点击上方模拟提问，查看 MCP JSON-RPC 实测响应…</pre>
       </div>
@@ -1797,7 +2177,7 @@ function renderDrawerBody() {
         <div class="sandbox-field"><span>近7天差评数</span><input id="sb-neg" type="number" class="mac-input" value="${d.reviews.negative_count}" style="width:100px;" /></div>
         <div class="sandbox-field"><span>千川 CTR %</span><input id="sb-ctr" type="number" step="0.1" class="mac-input" value="${d.marketing.ad_ctr}" style="width:100px;" /></div>
         <div class="sandbox-field"><span>千川 ROI</span><input id="sb-roi" type="number" step="0.05" class="mac-input" value="${d.marketing.ad_roi}" style="width:100px;" /></div>
-        <div class="sandbox-field"><span>竞品开启 ¥29.9 促销</span><input id="sb-comp-promo" type="checkbox" ${d.competitors[0]?.promo_active ? "checked" : ""} /></div>
+        <div class="sandbox-field"><span>大盘低价内卷（中位价下探 ¥32.5）</span><input id="sb-comp-promo" type="checkbox" ${d.market_benchmark?.price_war_active ? "checked" : ""} /></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
           <button id="sb-apply-btn" class="accent-btn">应用修改</button>
           <button id="sb-fix-quality-btn" class="secondary-btn">一键修复品控与差评</button>
@@ -1828,10 +2208,8 @@ function renderDrawerBody() {
           ad_ctr: Number(body.querySelector("#sb-ctr").value),
           ad_roi: Number(body.querySelector("#sb-roi").value),
         },
-        competitor_promo: {
-          promo_active: promoOn,
-          price: promoOn ? 29.9 : 39.0,
-          promo_detail: promoOn ? "新上线 ¥29.9 减脂套餐+免配送费" : "常规满35减3",
+        market_price_war: {
+          price_war_active: promoOn,
         },
       });
       syncChromeUI();
@@ -2055,17 +2433,26 @@ function bindEvents() {
     sendMessage("近7天全渠道生意为什么变差了？帮我排查一下");
   });
 
+  const closeImpBtn = document.getElementById("close-import-modal-btn");
+  if (closeImpBtn) closeImpBtn.addEventListener("click", closeImportModal);
+  const impOverlay = document.getElementById("import-modal-overlay");
+  if (impOverlay) {
+    impOverlay.addEventListener("click", (e) => {
+      if (e.target.id === "import-modal-overlay") closeImportModal();
+    });
+  }
+
   document.getElementById("send-btn").addEventListener("click", () => sendMessage());
   const chatInputEl = document.getElementById("chat-input");
   chatInputEl.addEventListener("input", () => {
-    chatInputEl.style.height = "auto";
-    chatInputEl.style.height = `${Math.min(110, chatInputEl.scrollHeight)}px`;
+    chatInputEl.style.height = "32px";
+    chatInputEl.style.height = `${Math.min(110, Math.max(32, chatInputEl.scrollHeight))}px`;
   });
   chatInputEl.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       sendMessage();
-      chatInputEl.style.height = "auto";
+      chatInputEl.style.height = "32px";
     }
   });
 
