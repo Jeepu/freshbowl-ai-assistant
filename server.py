@@ -17,7 +17,7 @@ STATIC_DIR = os.path.join(BASE_DIR, "public")
 DB = StoreDatabase()
 DB_LOCK = threading.Lock()
 LLM_CONFIG: Dict[str, Any] = {
-    "mode": "local",
+    "mode": "deepseek" if os.environ.get("DEEPSEEK_API_KEY", "").strip() else "local",
     "api_key": "",
 }
 

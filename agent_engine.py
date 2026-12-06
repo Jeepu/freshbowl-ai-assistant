@@ -411,13 +411,14 @@ def _run_deepseek_reasoning_stream(
     api_key: str,
     lock: Optional[threading.Lock] = None,
 ) -> Iterator[Tuple[str, Dict[str, Any]]]:
-    """Run real DeepSeek Function Calling loop and yield structured SSE events + final result."""
+    """Run real DeepSeek Function Calling loop with 2-round clue branching, guards, and SSE events."""
     system_prompt = (
-        "你是「青禾轻食 FreshBowl」的 AI 经营助手。请用克制、干练、商家听得懂的语言总结核心结论，禁止使用任何 Emoji。\n"
-        "规则底线：\n"
-        "1. 严禁编造任何未从工具获取的数字、差评或原料批次；\n"
-        "2. 若某个工具返回 error 或 insufficient_data，必须如实说明该维度缺失；\n"
-        "3. 篇幅控制在 200 字以内（核心结论 + 关键数据定位 + 已排除项），因为系统会在下方自动挂载可执行动作卡和展开按钮。"
+        "你是「青禾轻食 FreshBowl」的 AI 经营助手。请用克制、干练、老板听得懂的语言总结结论，禁用 Emoji。\n"
+        "严格执行以下规则：\n"
+        "1. 分层查数：Round 1 优先只查主线索工具；Round 2 根据线索按需补查（复购/周卡跌只查评价与品控，跳过营销竞品；新客/进店跌只查营销竞品，跳过品控；雨天置休微跌只查评价，并在正文明确劝阻「切勿因单日雨天波动盲目打折」）。\n"
+        "2. 禁止编造与重试：严禁编造未返回的数字、差评或批次；遇到 error(503) 或 insufficient_data 立即停止重调，如实说明缺口。\n"
+        "3. 供应商溯源：涉及超期/临期批次时，必须点明批次号及进货供应商，提示从源头换批或换供。\n"
+        "4. 篇幅红线：最终回复严格控制在 180 字以内（1句核心判断 + 2-3条带数字短句 + 1句已排除项），下方会自动挂载审批卡与 Todo。"
     )
 
     messages: List[Dict[str, Any]] = [{"role": "system", "content": system_prompt}]
@@ -428,23 +429,44 @@ def _run_deepseek_reasoning_stream(
     user_with_slots = f"{user_message}\n[系统已识别口径: date_range={slots['date_range']}, channel={slots['channel']}, segment={slots['segment']}]"
     messages.append({"role": "user", "content": user_with_slots})
 
+    r1_plan_names = {p["name"] for p in rules.plan_round1_tools(slots)}
+    r1_schemas = [s for s in tools.TOOL_SCHEMAS if s["function"]["name"] in r1_plan_names] or tools.TOOL_SCHEMAS
+
     tool_calls_log: List[Dict[str, Any]] = []
     tool_results_map: Dict[str, Dict[str, Any]] = {}
+    failed_tools_seen = set()
     final_text = ""
+    branch_decision: Optional[Dict[str, Any]] = None
+    max_tool_round = 1
+    hit_critical_gap = False
 
     for round_idx in range(1, 5):
-        resp = _call_deepseek_chat(api_key, messages, tools.TOOL_SCHEMAS)
+        if round_idx == 1:
+            active_schemas: Optional[List[Dict[str, Any]]] = r1_schemas
+        elif round_idx == 2 and branch_decision and branch_decision.get("next_tools"):
+            allowed_r2 = set(branch_decision["next_tools"]) - failed_tools_seen - set(tool_results_map.keys())
+            active_schemas = [s for s in tools.TOOL_SCHEMAS if s["function"]["name"] in allowed_r2]
+        else:
+            active_schemas = [
+                s
+                for s in tools.TOOL_SCHEMAS
+                if s["function"]["name"] not in failed_tools_seen
+                and s["function"]["name"] not in tool_results_map
+            ]
+        if not active_schemas:
+            break
+
+        resp = _call_deepseek_chat(api_key, messages, active_schemas)
         choice = resp["choices"][0]["message"]
         tcalls = choice.get("tool_calls") or []
 
         if not tcalls:
-            # Ensure deterministic Node 4 rule verification runs BEFORE final text if tools were called
             if tool_results_map and round_idx > 1:
                 verdict_pre = rules.evaluate_findings(tool_results_map, slots)
                 guard_msg = {
                     "role": "system",
                     "content": (
-                        "【Node 4 固定规则精确算账与熔断校验摘要，最终回复必须严格遵守以下精确数字与数据缺口，严禁自行篡改】\n"
+                        "【Node 4 固定规则精确算账与熔断校验摘要，最终回复严格控制在180字内并遵守以下精确数字与缺口】\n"
                         + json.dumps(
                             {
                                 "anomalies": verdict_pre.get("anomalies", []),
@@ -464,21 +486,23 @@ def _run_deepseek_reasoning_stream(
             break
 
         messages.append(choice)
-        if round_idx == 2:
-            yield (
-                "branch_decision",
-                {
-                    "round": 1,
-                    "branch_type": "deepseek_fc",
-                    "branch_reason": "DeepSeek 模型根据首轮工具回传线索，发起第 2 轮定向补充取数。",
-                    "next_tools": [tc["function"]["name"] for tc in tcalls],
-                    "skipped_tools": [],
-                    "skipped_reason": "",
-                },
-            )
-        hit_critical_gap = False
+        max_tool_round = max(max_tool_round, round_idx)
+        executed_in_round: List[str] = []
+
         for tc in tcalls:
             fn_name = tc["function"]["name"]
+            if fn_name in failed_tools_seen:
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": tc["id"],
+                        "content": json.dumps(
+                            {"status": "error", "tool": fn_name, "error": "该工具本轮已故障降级，禁止重复重试。"},
+                            ensure_ascii=False,
+                        ),
+                    }
+                )
+                continue
             try:
                 fn_args = json.loads(tc["function"].get("arguments") or "{}")
             except json.JSONDecodeError:
@@ -495,6 +519,9 @@ def _run_deepseek_reasoning_stream(
             res = _execute_with_lock(db, fn_name, fn_args, lock=lock)
             tool_calls_log.append(res)
             tool_results_map[fn_name] = res
+            executed_in_round.append(fn_name)
+            if res.get("status") == "error":
+                failed_tools_seen.add(fn_name)
             if res.get("status") == "insufficient_data" and fn_name == "query_business_funnel":
                 hit_critical_gap = True
             partial_widgets = ["funnel"] if fn_name == "query_business_funnel" and res.get("status") == "ok" else []
@@ -514,21 +541,52 @@ def _run_deepseek_reasoning_stream(
                     "content": json.dumps(res, ensure_ascii=False),
                 }
             )
+
         if hit_critical_gap:
+            all_tools = [s["function"]["name"] for s in tools.TOOL_SCHEMAS]
+            branch_decision = {
+                "round": round_idx,
+                "branch_type": "fault_fallback",
+                "branch_reason": "Node 4 熔断触发：核心漏斗样本不足（仅1天局部数据且缺基线），停止继续追查避免强行归因。",
+                "next_tools": [],
+                "skipped_tools": [t for t in all_tools if t not in tool_results_map],
+                "skipped_reason": "核心大盘样本不足，已熔断退出",
+            }
+            yield ("branch_decision", branch_decision)
+            break
+
+        if round_idx == 1 and "query_business_funnel" in tool_results_map:
+            branch_decision = rules.decide_branch_from_round1(
+                {"query_business_funnel": tool_results_map["query_business_funnel"]},
+                slots,
+            )
             yield (
                 "branch_decision",
                 {
-                    "round": round_idx,
-                    "branch_type": "fault_fallback",
-                    "branch_reason": "Node 4 熔断触发：核心漏斗样本不足（仅1天局部数据且缺基线），停止继续追查避免强行归因。",
-                    "next_tools": [],
-                    "skipped_tools": [],
-                    "skipped_reason": "核心大盘样本不足，已熔断退出",
+                    "round": branch_decision["round"],
+                    "branch_type": branch_decision["branch_type"],
+                    "branch_reason": branch_decision["branch_reason"],
+                    "next_tools": branch_decision["next_tools"],
+                    "skipped_tools": branch_decision["skipped_tools"],
+                    "skipped_reason": branch_decision["skipped_reason"],
                 },
             )
-            break
+            if not branch_decision.get("next_tools"):
+                break
+            messages.append(
+                {
+                    "role": "system",
+                    "content": (
+                        f"【第 1 轮漏斗分叉指导】{branch_decision['branch_reason']} "
+                        f"请仅补充调用：{', '.join(branch_decision['next_tools'])}；"
+                        f"跳过无关维度：{', '.join(branch_decision.get('skipped_tools') or [])}。"
+                    ),
+                }
+            )
+        elif round_idx >= 2 and executed_in_round and branch_decision is not None:
+            branch_decision["next_tools"] = executed_in_round
 
-    if not tool_results_map:
+    if not tool_results_map and not hit_critical_gap:
         for p in rules.plan_round1_tools(slots):
             yield (
                 "tool_start",
@@ -545,8 +603,27 @@ def _run_deepseek_reasoning_stream(
             yield ("tool_done", {"round": 1, "tool": p["name"], "result": res, "partial_widgets": []})
 
     verdict = rules.evaluate_findings(tool_results_map, slots)
+    if not final_text and tool_results_map:
+        guard_msg = {
+            "role": "system",
+            "content": (
+                "【Node 4 固定规则精确算账与熔断校验摘要，请严格按此总结，控制在180字内，严禁编造缺失维度】\n"
+                + json.dumps(
+                    {
+                        "anomalies": verdict.get("anomalies", []),
+                        "healthy_dimensions": verdict.get("healthy_dimensions", []),
+                        "data_gaps": verdict.get("data_gaps", []),
+                        "primary_causes": verdict.get("primary_causes", []),
+                    },
+                    ensure_ascii=False,
+                )
+            ),
+        }
+        messages.append(guard_msg)
+        resp_final = _call_deepseek_chat(api_key, messages, None)
+        final_text = resp_final["choices"][0]["message"].get("content") or ""
     if not final_text:
-        final_text = _synthesize_local_reply(slots, verdict, tool_results_map, user_message)
+        final_text = _synthesize_local_reply(slots, verdict, tool_results_map, user_message, branch_decision)
 
     yield (
         "_deepseek_done",
@@ -555,6 +632,8 @@ def _run_deepseek_reasoning_stream(
             "tool_calls": tool_calls_log,
             "tool_results_map": tool_results_map,
             "verdict": verdict,
+            "branch_decision": branch_decision,
+            "round_count": max_tool_round,
         },
     )
 
@@ -592,7 +671,13 @@ def stream_5_node_pipeline(
 
     # Node 2: Clarification check
     if slots["needs_clarification"]:
-        clarification_text = "收到，为了精准定位原因、避免泛泛查表，你这轮想先从哪个口径切入？"
+        if clarification_count == 0:
+            clarification_text = "收到，为了精准定位原因、避免泛泛查表，你这轮想先从哪个口径切入？"
+        else:
+            clarification_text = (
+                "没关系，不用记具体维度。你可以直接点下面任意一个推荐方向"
+                "（或回复“都看”，我会立即按近7天全渠道帮你全面排查）："
+            )
         node2 = {
             "id": 2,
             "name": "主动信息澄清",
@@ -656,11 +741,11 @@ def stream_5_node_pipeline(
     verdict: Dict[str, Any] = {}
     reply = ""
 
-    if cfg.get("mode") == "deepseek" and cfg.get("api_key"):
+    if slots["intent"] != "out_of_scope" and cfg.get("mode") == "deepseek" and cfg.get("api_key"):
         try:
             yield (
                 "node_update",
-                {"node": {"id": 3, "name": "多源工具拉取", "owner": "DeepSeek FC", "status": "running", "detail": "DeepSeek 自主调度工具中"}},
+                {"node": {"id": 3, "name": "多源工具拉取", "owner": "DeepSeek FC", "status": "running", "detail": "DeepSeek 按线索分叉调度工具中"}},
             )
             for ev_name, ev_data in _run_deepseek_reasoning_stream(
                 db, user_message, hist, slots, cfg["api_key"], lock=lock
@@ -670,6 +755,7 @@ def stream_5_node_pipeline(
                     tool_results_map = ev_data["tool_results_map"]
                     verdict = ev_data["verdict"]
                     reply = ev_data["reply"]
+                    branch_decision = ev_data.get("branch_decision")
                 else:
                     yield (ev_name, ev_data)
             mode_used = "deepseek_api"

@@ -787,6 +787,10 @@ def evaluate_findings(tool_results: Dict[str, Dict[str, Any]], slots: Dict[str, 
             }
         )
 
+    if any("样本不足" in g for g in data_gaps):
+        primary_causes = ["关键大盘样本不足或缺少对比基线，暂不做武断归因"]
+        actions = []
+
     if not primary_causes and not data_gaps:
         primary_causes.append("当前门店经营核心指标处于健康稳态区间，未发现系统性风险")
         actions.append(

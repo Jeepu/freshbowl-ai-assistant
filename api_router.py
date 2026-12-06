@@ -24,7 +24,8 @@ def resolve_llm_config(
     override_dict = override if isinstance(override, dict) else {}
 
     override_mode = override_dict.get("mode")
-    base_mode = base.get("mode", "local")
+    default_mode = "deepseek" if server_env_key else "local"
+    base_mode = base.get("mode") or default_mode
     mode = override_mode if override_mode in ("local", "deepseek") else base_mode
 
     session_key = str(override_dict.get("api_key") or base.get("api_key") or "").strip()

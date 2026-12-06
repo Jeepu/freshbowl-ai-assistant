@@ -59,6 +59,14 @@ function buildLlmOverride() {
   };
 }
 
+let inFlightMutation = Promise.resolve();
+
+function queueMutation(promiseFactory) {
+  const next = inFlightMutation.then(promiseFactory, promiseFactory);
+  inFlightMutation = next.catch(() => {});
+  return next;
+}
+
 // --- Helpers ---
 async function apiGet(url) {
   const res = await fetch(url);
@@ -72,13 +80,17 @@ async function apiPost(url, body) {
     const cs = buildClientState();
     if (cs) payload.client_state = cs;
   }
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) throw new Error(await res.text());
-  return res.json();
+  const runFetch = async () => {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  };
+  if (url === "/api/chat") return runFetch();
+  return queueMutation(runFetch);
 }
 
 function escapeHtml(str) {
@@ -163,6 +175,11 @@ function injectStaticIcons() {
 // --- State Sync ---
 async function loadState() {
   state.snapshot = await apiGet("/api/state");
+  const serverMode = state.snapshot?.llm_status?.mode;
+  if (serverMode === "deepseek" || serverMode === "local") {
+    state.clientLlmMode = serverMode;
+    state.selectedEngineMode = serverMode;
+  }
   syncChromeUI();
   renderCurrentView();
   checkStaleBanner();
@@ -1919,7 +1936,7 @@ function renderDrawerBody() {
       </div>
       ${envHint}
       <p style="font-size:12.5px;color:var(--text-secondary);line-height:1.6;margin-bottom:10px;">
-        默认使用「本地动态推理」（基于 2 轮线索分叉与规则算账，多位访客完全隔离）。点选下方 <strong>DeepSeek API</strong> 并保存即可切换真大模型 Function Calling。
+        当服务端已配置 <code>DEEPSEEK_API_KEY</code> 时默认开启 <strong>DeepSeek API</strong>（每位访客独立会话隔离），也可随时切回「本地动态引擎」对比规则推理。
       </p>
       <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:12px;">
         接口地址：<code>https://api.deepseek.com/chat/completions</code> · 模型：<code>deepseek-chat</code>
@@ -2012,8 +2029,9 @@ function bindEvents() {
     showToast("已回到首页，可直接使用当前数据提问");
   });
 
-  document.getElementById("drawer-rediagnose-btn").addEventListener("click", () => {
+  document.getElementById("drawer-rediagnose-btn").addEventListener("click", async () => {
     const prompt = state.lastUserPrompt || "近7天全渠道生意为什么变差了？帮我排查一下";
+    await inFlightMutation;
     closeDrawer();
     switchView("assistant");
     state.history = [];
