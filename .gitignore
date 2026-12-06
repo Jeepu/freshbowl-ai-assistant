@@ -15,3 +15,6 @@ venv/
 
 # Vercel CLI local state
 .vercel
+
+# Local generated Word & zip submission bundle (deliverable output)
+submission_pack/
