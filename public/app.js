@@ -2659,6 +2659,7 @@ async function renderMcpPage() {
 
 // --- Judge Demo Slide-Over Drawer ---
 function openDrawer(tab) {
+  if (state.feedbackDrawerOpen) toggleFeedbackDrawer(false);
   state.drawerOpen = true;
   if (tab) state.drawerTab = tab;
   document.getElementById("demo-drawer-overlay").classList.remove("hidden");
