@@ -987,6 +987,7 @@ class StoreDatabase:
         }
         self.todos: List[Dict[str, Any]] = []
         self.executed_actions: List[Dict[str, Any]] = []
+        self.feedback_logs: List[Dict[str, Any]] = []
         self.data_version: int = 1
 
     def list_scenarios(self) -> List[Dict[str, str]]:
@@ -1019,6 +1020,7 @@ class StoreDatabase:
         self.faults = {"insufficient_data": False, "failed_tools": []}
         self.todos = []
         self.executed_actions = []
+        self.feedback_logs = []
         self.data_version += 1
         return self.get_snapshot()
 
@@ -1272,6 +1274,18 @@ class StoreDatabase:
         self.data_version += 1
         return self.get_snapshot()
 
+    def record_feedback(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        """Record either a per-response thumbs vote or a product UX survey submission."""
+        entry = {
+            "id": f"FB-{len(self.feedback_logs) + 1:03d}-{int(datetime.now().timestamp()) % 10000}",
+            "kind": str(payload.get("kind", "survey")),
+            "payload": deepcopy(payload),
+            "created_at": datetime.now().strftime("%H:%M:%S"),
+        }
+        self.feedback_logs.insert(0, entry)
+        self.feedback_logs = self.feedback_logs[:40]
+        return {"ok": True, "entry": entry, "total_count": len(self.feedback_logs)}
+
     def export_state_dict(self) -> Dict[str, Any]:
         return {
             "scenario_id": self.current_scenario_id,
@@ -1279,6 +1293,7 @@ class StoreDatabase:
             "faults": deepcopy(self.faults),
             "todos": deepcopy(self.todos),
             "executed_actions": deepcopy(self.executed_actions),
+            "feedback_logs": deepcopy(self.feedback_logs),
             "data": deepcopy(self.data),
         }
 
@@ -1310,6 +1325,9 @@ class StoreDatabase:
             executed = state_dict.get("executed_actions")
             if isinstance(executed, list):
                 inst.executed_actions = deepcopy(executed)
+            fb_logs = state_dict.get("feedback_logs")
+            if isinstance(fb_logs, list):
+                inst.feedback_logs = deepcopy(fb_logs)
             inst.data = deepcopy(data)
         return inst
 

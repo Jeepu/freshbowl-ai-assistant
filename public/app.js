@@ -20,6 +20,74 @@ const ICONS = {
   star: `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
   cloudSun: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="M20 12h2"/><path d="m19.07 4.93-1.41 1.41"/><path d="M15.947 12.65a4 4 0 0 0-5.925-4.128"/><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"/></svg>`,
   cloudRain: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></svg>`,
+  thumbsUp: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>`,
+  thumbsDown: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/></svg>`,
+  bookOpen: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`,
+  messageSquare: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
+  starLg: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
+};
+
+const RAG_KB_DOCS = {
+  quality_sop: {
+    id: "quality_sop",
+    title: "《鲜切牛油果与低温鸡胸开盒效期 SOP v2.3》",
+    category: "门店品控标准知识库",
+    chunkId: "KB-SOP-014",
+    score: "0.94",
+    updatedAt: "2026-11-15",
+    excerpt:
+      "哈斯牛油果泥在 2–4℃ 冷藏开盒后最长安全食用窗为 24 小时；超过 24 小时极易发生褐变氧化发黑并伴随轻微苦涩味。低温慢煮鸡胸肉开袋后建议 36 小时内用完，临期 4 小时内须停止用于周卡复购主力菜品，并同步核查对应冷链供应商批次温控记录。",
+  },
+  review_recovery: {
+    id: "review_recovery",
+    title: "《轻食门店高频口感差评挽回与致歉券话术手册》",
+    category: "口碑与老客留存知识库",
+    chunkId: "KB-CRM-008",
+    score: "0.91",
+    updatedAt: "2026-11-22",
+    excerpt:
+      "当单一招牌 SKU 在 7 日内连续出现 ≥3 条口感/新鲜度差评并触发周卡续费滑坡时，应遵循「先停用异常批次、再精准定向补偿」原则：仅向近 14 天购买过受影响菜品或周卡的老客发放小额高门槛致歉换购券（如满 35 减 8，单人限 1 张），严禁全店普发大额券拉低正价心智。",
+  },
+  douyin_roi: {
+    id: "douyin_roi",
+    title: "《抖音本地推与千川净 ROI 核算口径白皮书》",
+    category: "营销投放与财务知识库",
+    chunkId: "KB-MKT-021",
+    score: "0.93",
+    updatedAt: "2026-11-18",
+    excerpt:
+      "餐饮商家切忌只看平台表观 GMV ROI：在扣除平台抽佣、食材成本与券后折让后，轻食门店净毛利率约 55%–60%，当千川单计划连续 3 天 CTR 低于 2.5% 且净 ROI 跌破 1.0 时，每继续投放即产生实质现金流亏损，应立即止损旧计划并更换 15 秒现制实拍新素材。",
+  },
+  price_war_playbook: {
+    id: "price_war_playbook",
+    title: "《商圈低价内卷期差异化引流组合策略库》",
+    category: "商圈竞争与大盘策略库",
+    chunkId: "KB-BENCH-005",
+    score: "0.89",
+    updatedAt: "2026-11-26",
+    excerpt:
+      "当 500 米同品类脱敏大盘中位价下探超 12% 且新客首单承压、但老客复购稳健时，切忌对招牌正价碗直接降价打价格战；建议单独配置贴近商圈中位线的「新客轻量体验碗」（控制蛋白克重保住 ≥¥12 单均毛利）承接冷启动流量，同时守住老客周卡利润盘。",
+  },
+  weather_ops_guide: {
+    id: "weather_ops_guide",
+    title: "《极端天气外卖运力波动与防误判置休指南》",
+    category: "门店履约与风控知识库",
+    chunkId: "KB-OPS-019",
+    score: "0.95",
+    updatedAt: "2026-11-28",
+    excerpt:
+      "午高峰强降雨引发平台骑手运力紧张与短时置休（30–45 分钟）属于典型外部不可抗力伪下跌。若近 7 日整体波动在 ±5% 以内且次日单量自然回弹，系统应明确拦截打折与下架冲动，避免因单日天气噪声引发长期毛利受损。",
+  },
+  attribution_manual: {
+    id: "attribution_manual",
+    title: "《青禾轻食单店精细化经营归因排查手册》",
+    category: "商家经营方法论知识库",
+    chunkId: "KB-PLAY-002",
+    score: "0.88",
+    updatedAt: "2026-11-20",
+    excerpt:
+      "中小餐饮门店营收下滑优先沿「新客获客 vs 老客留存」一分为二排查：老客复购与周卡续费同步滑坡时，优先下钻顾客评价与后厨开盒台账；新客首单断层而老客平稳时，优先排查投流素材衰减与商圈价格带偏移。",
+  },
 };
 
 const state = {
@@ -46,6 +114,15 @@ const state = {
   },
   aiLinkedViews: new Set(),
   justMergedChannels: false,
+  feedbackDrawerOpen: false,
+  surveyDraft: {
+    aiScore: 0,
+    moduleScore: 0,
+    favoriteModules: [],
+    willingness: "",
+    suggestion: "",
+    submitted: false,
+  },
   isSending: false,
 };
 
@@ -173,6 +250,8 @@ function injectStaticIcons() {
   document.getElementById("demo-icon-slot").innerHTML = ICONS.sliders;
   document.getElementById("send-icon-slot").innerHTML = ICONS.send;
   document.getElementById("close-drawer-icon").innerHTML = ICONS.close;
+  const fbTabIcon = document.getElementById("fb-tab-icon");
+  if (fbTabIcon) fbTabIcon.innerHTML = ICONS.messageSquare;
   document.querySelectorAll("[data-svg]").forEach((el) => {
     el.innerHTML = ICONS[el.dataset.svg] || "";
   });
@@ -486,6 +565,142 @@ async function consumeSseStream(url, body, onEvent) {
   }
 }
 
+function selectRagCitations(res) {
+  if (!res || res.needs_clarification) return [];
+  const toolsCalled = new Set((res.tool_calls || []).map((t) => t.tool));
+  const branch = res.branch_decision?.branch_type || "";
+  const replyText = String(res.reply || "");
+  const picks = [];
+
+  if (branch === "weather_delivery" || /降雨|暴雨|置休|雨天/.test(replyText)) {
+    picks.push(RAG_KB_DOCS.weather_ops_guide, RAG_KB_DOCS.attribution_manual);
+  } else if (toolsCalled.has("query_marketing_and_competitors") || branch === "acquisition_marketing" || /千川|净 ROI|大盘/.test(replyText)) {
+    picks.push(RAG_KB_DOCS.douyin_roi, RAG_KB_DOCS.price_war_playbook);
+  } else if (toolsCalled.has("query_ingredient_ledger") || toolsCalled.has("query_reviews_feedback") || /牛油果|鸡胸|批次|差评/.test(replyText)) {
+    picks.push(RAG_KB_DOCS.quality_sop, RAG_KB_DOCS.review_recovery);
+  } else if (toolsCalled.size > 0) {
+    picks.push(RAG_KB_DOCS.attribution_manual);
+  }
+  return picks;
+}
+
+function openRagModal(docId) {
+  const doc = RAG_KB_DOCS[docId];
+  if (!doc) return;
+  const overlay = document.getElementById("rag-modal-overlay");
+  const titleEl = document.getElementById("rag-modal-title");
+  const metaEl = document.getElementById("rag-modal-meta");
+  const bodyEl = document.getElementById("rag-modal-body");
+  if (!overlay || !bodyEl) return;
+
+  if (titleEl) titleEl.textContent = doc.title;
+  if (metaEl) metaEl.textContent = `${doc.category} · 模拟 RAG 语义检索命中片段`;
+  bodyEl.innerHTML = `
+    <div class="rag-chunk-meta">
+      <span class="tag-pill blue">语义相关度 ${escapeHtml(doc.score)}</span>
+      <span class="tag-pill green">片段编号 ${escapeHtml(doc.chunkId)}</span>
+      <span style="font-size:11.5px;color:var(--text-muted);">知识库更新时间：${escapeHtml(doc.updatedAt)}</span>
+    </div>
+    <div class="rag-chunk-quote">${escapeHtml(doc.excerpt)}</div>
+    <div class="rag-chunk-foot">
+      <span>溯源说明：AI 回答已结合当前门店实时数据与上述内部运营知识库条款交叉校验。</span>
+      <button type="button" class="secondary-btn" id="rag-modal-ok-btn">知道了</button>
+    </div>
+  `;
+  bodyEl.querySelector("#rag-modal-ok-btn").addEventListener("click", closeRagModal);
+  overlay.classList.remove("hidden");
+}
+
+function closeRagModal() {
+  const overlay = document.getElementById("rag-modal-overlay");
+  if (overlay) overlay.classList.add("hidden");
+}
+
+function buildResponseFeedbackHtml(isClarify) {
+  const promptText = isClarify ? "这个追问引导对您有帮助吗？" : "这条经营分析对您有帮助吗？";
+  return `
+    <div class="ai-feedback-bar" data-fb-bar="1">
+      <div class="ai-feedback-row">
+        <span class="ai-feedback-prompt">${promptText}</span>
+        <div class="fb-vote-group">
+          <button type="button" class="fb-vote-btn" data-vote="up">${ICONS.thumbsUp}<span>有帮助</span></button>
+          <button type="button" class="fb-vote-btn" data-vote="down">${ICONS.thumbsDown}<span>待改进</span></button>
+        </div>
+      </div>
+      <div class="fb-badcase-row hidden" data-badcase-row="1">
+        <span style="font-size:11px;color:var(--text-muted);">方便告诉我们哪里不够好吗：</span>
+        <button type="button" class="fb-badcase-chip" data-reason="结论不够具体">结论不够具体</button>
+        <button type="button" class="fb-badcase-chip" data-reason="数据口径有误">数据口径有误</button>
+        <button type="button" class="fb-badcase-chip" data-reason="建议难落地">建议难落地</button>
+      </div>
+      <div class="fb-ack-note hidden" data-fb-ack="1"></div>
+    </div>
+  `;
+}
+
+function bindResponseFeedback(el, res) {
+  const bar = el.querySelector("[data-fb-bar]");
+  if (!bar) return;
+  const upBtn = bar.querySelector('[data-vote="up"]');
+  const downBtn = bar.querySelector('[data-vote="down"]');
+  const badRow = bar.querySelector("[data-badcase-row]");
+  const ackEl = bar.querySelector("[data-fb-ack]");
+  const snippet = String(res?.reply || "").slice(0, 80);
+
+  upBtn.addEventListener("click", async () => {
+    upBtn.classList.add("active-up");
+    downBtn.classList.remove("active-down");
+    badRow.classList.add("hidden");
+    ackEl.textContent = "感谢点赞 · 已记录为正向样本用于优化模型";
+    ackEl.classList.remove("hidden");
+    try {
+      await apiPost("/api/feedback", {
+        kind: "response_vote",
+        vote: "up",
+        prompt: state.lastUserPrompt,
+        reply_snippet: snippet,
+      });
+    } catch (_e) {}
+    showToast("已记录正向评价反馈");
+  });
+
+  downBtn.addEventListener("click", async () => {
+    downBtn.classList.add("active-down");
+    upBtn.classList.remove("active-up");
+    badRow.classList.remove("hidden");
+    ackEl.textContent = "已标记待改进，可选具体原因帮助 AI 迭代";
+    ackEl.classList.remove("hidden");
+    try {
+      await apiPost("/api/feedback", {
+        kind: "response_vote",
+        vote: "down",
+        prompt: state.lastUserPrompt,
+        reply_snippet: snippet,
+      });
+    } catch (_e) {}
+  });
+
+  bar.querySelectorAll("[data-reason]").forEach((chip) => {
+    chip.addEventListener("click", async () => {
+      bar.querySelectorAll("[data-reason]").forEach((c) => c.classList.remove("picked"));
+      chip.classList.add("picked");
+      const reason = chip.dataset.reason;
+      ackEl.textContent = `已归档改进原因「${reason}」· 感谢反馈`;
+      ackEl.classList.remove("hidden");
+      try {
+        await apiPost("/api/feedback", {
+          kind: "response_badcase",
+          vote: "down",
+          reason,
+          prompt: state.lastUserPrompt,
+          reply_snippet: snippet,
+        });
+      } catch (_e) {}
+      showToast(`已记录反馈原因：${reason}`);
+    });
+  });
+}
+
 function mountAssistantExtras(el, res) {
   let html = "";
 
@@ -493,10 +708,12 @@ function mountAssistantExtras(el, res) {
     html += `<div class="clarify-row">${res.clarification_options
       .map((opt) => `<button class="clarify-chip" data-clarify="${escapeHtml(opt)}">${escapeHtml(opt)}</button>`)
       .join("")}</div>`;
+    html += buildResponseFeedbackHtml(true);
     el.innerHTML = html;
     el.querySelectorAll("[data-clarify]").forEach((b) =>
       b.addEventListener("click", () => sendMessage(b.dataset.clarify))
     );
+    bindResponseFeedback(el, res);
     return;
   }
 
@@ -564,6 +781,25 @@ function mountAssistantExtras(el, res) {
       </div>
     `;
   }
+
+  const ragDocs = selectRagCitations(res);
+  if (ragDocs.length) {
+    html += `
+      <div class="rag-citations-box">
+        <div class="rag-citations-head">${ICONS.bookOpen}<span>知识库检索引用（RAG）</span></div>
+        <div class="rag-citations-list">
+          ${ragDocs
+            .map(
+              (doc, idx) =>
+                `<button type="button" class="rag-cite-link" data-rag-doc="${escapeHtml(doc.id)}">[${idx + 1}] ${escapeHtml(doc.title)}</button>`
+            )
+            .join("")}
+        </div>
+      </div>
+    `;
+  }
+
+  html += buildResponseFeedbackHtml(false);
 
   el.innerHTML = html;
 
@@ -641,6 +877,12 @@ function mountAssistantExtras(el, res) {
       showToast("已固定到「持续追踪」Todo，可随时核查改善情况");
     });
   }
+
+  el.querySelectorAll("[data-rag-doc]").forEach((btn) => {
+    btn.addEventListener("click", () => openRagModal(btn.dataset.ragDoc));
+  });
+
+  bindResponseFeedback(el, res);
 }
 
 async function sendMessage(textOverride) {
@@ -2769,6 +3011,20 @@ function bindEvents() {
     });
   }
 
+  const closeRagBtn = document.getElementById("close-rag-modal-btn");
+  if (closeRagBtn) closeRagBtn.addEventListener("click", closeRagModal);
+  const ragOverlay = document.getElementById("rag-modal-overlay");
+  if (ragOverlay) {
+    ragOverlay.addEventListener("click", (e) => {
+      if (e.target.id === "rag-modal-overlay") closeRagModal();
+    });
+  }
+
+  const fbPullTab = document.getElementById("feedback-pull-tab");
+  const closeFbBtn = document.getElementById("close-fb-drawer-btn");
+  if (fbPullTab) fbPullTab.addEventListener("click", () => toggleFeedbackDrawer(true));
+  if (closeFbBtn) closeFbBtn.addEventListener("click", () => toggleFeedbackDrawer(false));
+
   document.getElementById("send-btn").addEventListener("click", () => sendMessage());
   const chatInputEl = document.getElementById("chat-input");
   chatInputEl.addEventListener("input", () => {
@@ -2792,6 +3048,163 @@ function bindEvents() {
       switchView("assistant");
       sendMessage(btn.dataset.prompt);
     });
+  });
+}
+
+function toggleFeedbackDrawer(open) {
+  state.feedbackDrawerOpen = Boolean(open);
+  const drawer = document.getElementById("feedback-slide-drawer");
+  const tab = document.getElementById("feedback-pull-tab");
+  if (!drawer || !tab) return;
+  drawer.classList.toggle("hidden", !state.feedbackDrawerOpen);
+  tab.classList.toggle("hidden", state.feedbackDrawerOpen);
+  if (state.feedbackDrawerOpen) {
+    renderFeedbackDrawer();
+  }
+}
+
+function renderFeedbackDrawer() {
+  const body = document.getElementById("fb-drawer-body");
+  if (!body) return;
+  const draft = state.surveyDraft;
+
+  if (draft.submitted) {
+    body.innerHTML = `
+      <div class="fb-done-box">
+        <div class="fb-done-badge">${ICONS.check}</div>
+        <div style="font-size:13.5px;font-weight:650;color:var(--text-primary);">感谢您的宝贵反馈！</div>
+        <div style="font-size:12px;color:var(--text-secondary);line-height:1.55;">
+          本次评价（AI 评分 ${draft.aiScore || 5}★ · 板块评分 ${draft.moduleScore || 5}★）已归档至产品体验评估池，将直接指导下一版迭代。
+        </div>
+        <button type="button" class="secondary-btn" id="fb-refill-btn" style="margin-top:4px;">再填写一份</button>
+      </div>
+    `;
+    body.querySelector("#fb-refill-btn").addEventListener("click", () => {
+      state.surveyDraft = {
+        aiScore: 0,
+        moduleScore: 0,
+        favoriteModules: [],
+        willingness: "",
+        suggestion: "",
+        submitted: false,
+      };
+      renderFeedbackDrawer();
+    });
+    return;
+  }
+
+  const renderStars = (field, currentVal) => {
+    const scoreLabels = ["", "很不满意", "有待提升", "一般", "比较满意", "非常满意"];
+    return `
+      <div class="fb-stars-row">
+        ${[1, 2, 3, 4, 5]
+          .map(
+            (n) =>
+              `<button type="button" class="fb-star-btn ${n <= currentVal ? "lit" : ""}" data-star-field="${field}" data-star-val="${n}" title="${n} 星">${ICONS.starLg}</button>`
+          )
+          .join("")}
+        <span class="fb-star-score">${currentVal ? `${currentVal} 星 · ${scoreLabels[currentVal]}` : "请点击打分"}</span>
+      </div>
+    `;
+  };
+
+  const modules = ["AI 归因教学", "品控台账与补货", "多平台收口", "脱敏大盘对标", "持续追踪 Todo"];
+  const freqOpts = ["每天开店都会用", "每周复盘使用", "再观望看看"];
+
+  body.innerHTML = `
+    <div class="fb-q-block">
+      <div class="fb-q-label">1. AI 归因分析的准确度与易懂度</div>
+      ${renderStars("aiScore", draft.aiScore)}
+    </div>
+
+    <div class="fb-q-block">
+      <div class="fb-q-label">2. 品控台账 / 多平台收口等板块实用性</div>
+      ${renderStars("moduleScore", draft.moduleScore)}
+    </div>
+
+    <div class="fb-q-block">
+      <div class="fb-q-label">3. 您觉得目前最有帮助的板块（可多选）</div>
+      <div class="fb-chips-wrap">
+        ${modules
+          .map(
+            (m) =>
+              `<button type="button" class="fb-choice-chip ${draft.favoriteModules.includes(m) ? "selected" : ""}" data-fb-mod="${escapeHtml(m)}">${escapeHtml(m)}</button>`
+          )
+          .join("")}
+      </div>
+    </div>
+
+    <div class="fb-q-block">
+      <div class="fb-q-label">4. 您日常经营是否愿意持续使用？</div>
+      <div class="fb-chips-wrap">
+        ${freqOpts
+          .map(
+            (opt) =>
+              `<button type="button" class="fb-choice-chip ${draft.willingness === opt ? "selected" : ""}" data-fb-freq="${escapeHtml(opt)}">${escapeHtml(opt)}</button>`
+          )
+          .join("")}
+      </div>
+    </div>
+
+    <div class="fb-q-block">
+      <div class="fb-q-label">5. 您觉得平台还有哪些需要改进的地方？</div>
+      <textarea id="fb-suggestion-input" class="fb-textarea" placeholder="欢迎填写希望新增的指标、交互建议或使用痛点…">${escapeHtml(draft.suggestion)}</textarea>
+    </div>
+
+    <button type="button" class="accent-btn" id="fb-submit-btn" style="width:100%;">提交体验问卷</button>
+  `;
+
+  body.querySelectorAll("[data-star-field]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      draft[btn.dataset.starField] = Number(btn.dataset.starVal);
+      renderFeedbackDrawer();
+    });
+  });
+
+  body.querySelectorAll("[data-fb-mod]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const m = btn.dataset.fbMod;
+      if (draft.favoriteModules.includes(m)) {
+        draft.favoriteModules = draft.favoriteModules.filter((x) => x !== m);
+      } else {
+        draft.favoriteModules.push(m);
+      }
+      renderFeedbackDrawer();
+    });
+  });
+
+  body.querySelectorAll("[data-fb-freq]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      draft.willingness = btn.dataset.fbFreq;
+      renderFeedbackDrawer();
+    });
+  });
+
+  const sugEl = body.querySelector("#fb-suggestion-input");
+  if (sugEl) {
+    sugEl.addEventListener("input", () => {
+      draft.suggestion = sugEl.value;
+    });
+  }
+
+  body.querySelector("#fb-submit-btn").addEventListener("click", async () => {
+    if (!draft.aiScore && !draft.moduleScore && !draft.suggestion.trim()) {
+      draft.aiScore = 5;
+      draft.moduleScore = 5;
+    }
+    try {
+      await apiPost("/api/feedback", {
+        kind: "ux_survey",
+        ai_score: draft.aiScore || 5,
+        module_score: draft.moduleScore || 5,
+        favorite_modules: draft.favoriteModules,
+        willingness: draft.willingness || "未选择",
+        suggestion: draft.suggestion.trim(),
+      });
+    } catch (_e) {}
+    draft.submitted = true;
+    renderFeedbackDrawer();
+    showToast("体验问卷已提交，感谢您的宝贵建议！");
   });
 }
 

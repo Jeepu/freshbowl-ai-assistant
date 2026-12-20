@@ -212,6 +212,10 @@ def handle_post(
         snap = target_db.resolve_todo(todo_id)
         return "json", HTTPStatus.OK, attach_llm_status(snap, llm_cfg)
 
+    if path == "/api/feedback":
+        res = target_db.record_feedback(body)
+        return "json", HTTPStatus.OK, res
+
     if path == "/api/actions/execute":
         snap = target_db.execute_action(
             action_id=str(body.get("action_id", "")),

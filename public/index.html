@@ -357,6 +357,38 @@
     </div>
   </div>
 
+  <!-- RAG Knowledge-Base Citation Preview Modal -->
+  <div id="rag-modal-overlay" class="modal-overlay hidden">
+    <div class="glass-modal rag-modal" role="dialog" aria-modal="true" aria-labelledby="rag-modal-title">
+      <div class="modal-head">
+        <div>
+          <h3 id="rag-modal-title">知识库检索溯源（RAG 命中片段）</h3>
+          <p id="rag-modal-meta">内部运营知识库 · 语义向量检索</p>
+        </div>
+        <button id="close-rag-modal-btn" class="icon-close-btn" title="关闭">✕</button>
+      </div>
+      <div id="rag-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Bottom-Right Compact Pull-Out UX Feedback Survey Drawer -->
+  <div class="feedback-dock" id="feedback-dock">
+    <button class="feedback-pull-tab" id="feedback-pull-tab" title="展开产品体验反馈问卷">
+      <span class="fb-tab-icon" id="fb-tab-icon"></span>
+      <span>体验反馈</span>
+    </button>
+    <aside class="feedback-slide-drawer hidden" id="feedback-slide-drawer" aria-label="产品体验反馈问卷">
+      <div class="fb-drawer-head">
+        <div>
+          <h4>产品体验问卷</h4>
+          <p>帮我们持续打磨 AI 经营助手</p>
+        </div>
+        <button type="button" class="icon-close-btn" id="close-fb-drawer-btn" title="收起">✕</button>
+      </div>
+      <div class="fb-drawer-body" id="fb-drawer-body"></div>
+    </aside>
+  </div>
+
   <!-- macOS HUD Toast -->
   <div id="hud-toast" class="hud-toast hidden"></div>
 
