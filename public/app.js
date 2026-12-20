@@ -1983,7 +1983,7 @@ function renderIngredientsPage() {
       </div>
     </div>
 
-    <div class="ev-card" style="margin-bottom:16px;">
+    <div class="ev-card allow-overflow" style="margin-bottom:16px;">
       <div class="ai-entry-head">
         <div class="ev-card-title">开店前登记新开盒食材（记录批次与供应商）</div>
         <div class="ai-entry-dropdown-wrap" id="ai-entry-dropdown-wrap">
