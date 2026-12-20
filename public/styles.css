@@ -162,6 +162,24 @@ body {
   justify-content: center;
   white-space: nowrap;
 }
+@media (max-width: 1180px) {
+  .mac-titlebar {
+    gap: 10px;
+  }
+  .titlebar-center {
+    position: static;
+    left: auto;
+    transform: none;
+    flex: 1;
+    min-width: 0;
+  }
+  .store-live-pill,
+  .todo-status-pill {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
 .titlebar-right {
   display: flex;
   align-items: center;
