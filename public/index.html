@@ -78,6 +78,13 @@
                 </span>
                 <span class="rail-badge blue hidden" id="badge-todos">0</span>
               </button>
+              <button class="rail-item" data-view="memory" title="AI 记忆管理与历史诊断记录">
+                <span class="rail-left">
+                  <span class="rail-svg" data-svg="brain"></span>
+                  <span class="rail-text">AI 记忆与历史</span>
+                </span>
+                <span class="rail-badge green" id="badge-memories">5</span>
+              </button>
             </div>
 
             <div class="sidebar-group">
@@ -242,6 +249,20 @@
             </div>
           </section>
 
+          <!-- VIEW 2B: AI MEMORY & HISTORICAL SESSIONS -->
+          <section id="view-memory" class="stage-view">
+            <div class="manual-page">
+              <div class="manual-header">
+                <div>
+                  <h2>AI 记忆库与历史诊断记录</h2>
+                  <p>像真实 AI 产品一样透明管理「长期门店偏好记忆」、配置「防过期数值污染红线」，并随时回看历史诊断只读快照。</p>
+                </div>
+                <button class="accent-btn" id="memory-new-diag-btn">带着当前记忆去提问</button>
+              </div>
+              <div id="memory-view-content"></div>
+            </div>
+          </section>
+
           <!-- VIEW 3: INGREDIENTS LEDGER -->
           <section id="view-ingredients" class="stage-view">
             <div class="manual-page">
@@ -361,6 +382,20 @@
         <button id="close-procurement-modal-btn" class="icon-close-btn" title="关闭">✕</button>
       </div>
       <div id="procurement-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- AI Multimodal Quick Ingredient Entry Modal (Photo OCR / Voice ASR Simulation) -->
+  <div id="ai-entry-modal-overlay" class="modal-overlay hidden">
+    <div class="glass-modal procurement-modal" role="dialog" aria-modal="true" aria-labelledby="ai-entry-modal-title">
+      <div class="modal-head">
+        <div>
+          <h3 id="ai-entry-modal-title">AI 快捷录入开盒食材</h3>
+          <p id="ai-entry-modal-sub">轻仿真多模态演示：自动提取包装文字或口述内容，叠加系统当前时间一键入账</p>
+        </div>
+        <button id="close-ai-entry-modal-btn" class="icon-close-btn" title="关闭">✕</button>
+      </div>
+      <div id="ai-entry-modal-body" class="modal-body"></div>
     </div>
   </div>
 

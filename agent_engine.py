@@ -388,6 +388,41 @@ def _call_deepseek_chat(
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _select_used_memories(
+    db: StoreDatabase,
+    tool_calls_log: List[Dict[str, Any]],
+    branch_decision: Optional[Dict[str, Any]],
+    reply: str,
+) -> List[Dict[str, str]]:
+    """Select which enabled long-term memories are contextually relevant to this turn."""
+    enabled = [m for m in (getattr(db, "memories", None) or []) if m.get("enabled")]
+    if not enabled:
+        return []
+    tools_set = {t.get("tool") for t in tool_calls_log}
+    branch_type = (branch_decision or {}).get("branch_type", "")
+    picked: List[Dict[str, str]] = []
+    for m in enabled:
+        cat = m.get("category", "")
+        if cat == "货源偏好" and ("query_ingredient_ledger" in tools_set or "牛油果" in reply or "鸡胸" in reply):
+            picked.append({"id": m["id"], "category": cat, "content": m["content"]})
+        elif cat == "经营原则" and (
+            "query_marketing_and_competitors" in tools_set
+            or branch_type in ("acquisition_marketing", "weather_delivery")
+            or "致歉券" in reply
+            or "打折" in reply
+        ):
+            picked.append({"id": m["id"], "category": cat, "content": m["content"]})
+        elif cat == "运力经验" and (branch_type == "weather_delivery" or "雨" in reply or "置休" in reply):
+            picked.append({"id": m["id"], "category": cat, "content": m["content"]})
+        elif cat == "口径习惯" and "query_business_funnel" in tools_set:
+            picked.append({"id": m["id"], "category": cat, "content": m["content"]})
+        elif cat == "消耗周期" and "query_ingredient_ledger" in tools_set:
+            picked.append({"id": m["id"], "category": cat, "content": m["content"]})
+    if not picked:
+        picked = [{"id": m["id"], "category": m.get("category", ""), "content": m["content"]} for m in enabled[:2]]
+    return picked[:3]
+
+
 def _run_deepseek_reasoning_stream(
     db: StoreDatabase,
     user_message: str,
@@ -397,6 +432,15 @@ def _run_deepseek_reasoning_stream(
     lock: Optional[threading.Lock] = None,
 ) -> Iterator[Tuple[str, Dict[str, Any]]]:
     """Run real DeepSeek Function Calling loop with 2-round clue branching, guards, and SSE events."""
+    enabled_mems = [m for m in (getattr(db, "memories", None) or []) if m.get("enabled")]
+    mem_block = ""
+    if enabled_mems:
+        mem_lines = "\n".join([f"- [{m['category']}] {m['content']}" for m in enabled_mems[:6]])
+        mem_block = (
+            "\n\n【门店长期记忆（仅用于遵循老板经营原则与偏好；严禁代替本轮实时工具数据，一切数字以工具返回为准）】\n"
+            + mem_lines
+        )
+
     system_prompt = (
         "你是「商家经营助手」AI 助理，当前已登录的服务门店是「春信轻食 FreshBowl · 上海杨浦店」。请用克制、干练、老板听得懂的语言总结结论，禁用 Emoji。\n"
         "严格执行以下规则：\n"
@@ -404,6 +448,7 @@ def _run_deepseek_reasoning_stream(
         "2. 禁止编造与重试：严禁编造未返回的数字、差评或批次；遇到 error(503) 或 insufficient_data 立即停止重调，如实说明缺口。\n"
         "3. 隐私边界与溯源：仅可引用同品类脱敏大盘的排名/均值/中位数/P25，严禁编造具体竞品店名；涉及超期/临期批次时，必须点明批次号及进货供应商，提示从源头换批或换供。\n"
         "4. 篇幅红线：最终回复严格控制在 180 字以内（1句核心判断 + 2-3条带数字短句 + 1句已排除项），下方会自动挂载审批卡与 Todo。"
+        + mem_block
     )
 
     messages: List[Dict[str, Any]] = [{"role": "system", "content": system_prompt}]
@@ -906,6 +951,20 @@ def stream_5_node_pipeline(
             "skipped_reason": branch_decision["skipped_reason"],
         }
 
+    used_memories = _select_used_memories(db, tool_calls_log, branch_summary, reply)
+    write_blocked = bool(has_tool_issue or verdict.get("data_gaps"))
+    memory_context = {
+        "used_memories": used_memories,
+        "total_enabled": len([m for m in (getattr(db, "memories", None) or []) if m.get("enabled")]),
+        "short_term_turns": len(hist),
+        "write_blocked": write_blocked,
+        "guardrail_note": (
+            "故障/缺数轮次已拦截写入长期记忆，防止脏数据污染"
+            if write_blocked
+            else "实时经营数值已强制重新拉库，仅复用长期偏好记忆"
+        ),
+    }
+
     yield (
         "final_payload",
         {
@@ -919,6 +978,7 @@ def stream_5_node_pipeline(
             "branch_decision": branch_summary,
             "verdict": verdict,
             "ui_directives": ui_directives,
+            "memory_context": memory_context,
             "data_version": _data_version(),
         },
     )

@@ -216,6 +216,30 @@ def handle_post(
         res = target_db.record_feedback(body)
         return "json", HTTPStatus.OK, res
 
+    if path == "/api/memory/add":
+        snap = target_db.add_memory(
+            category=str(body.get("category", "经营原则")),
+            content=str(body.get("content", "")),
+            source=str(body.get("source", "主理人手动添加")),
+        )
+        return "json", HTTPStatus.OK, attach_llm_status(snap, llm_cfg)
+
+    if path == "/api/memory/toggle":
+        snap = target_db.toggle_memory(str(body.get("id", "")), bool(body.get("enabled", True)))
+        return "json", HTTPStatus.OK, attach_llm_status(snap, llm_cfg)
+
+    if path == "/api/memory/delete":
+        snap = target_db.delete_memory(str(body.get("id", "")))
+        return "json", HTTPStatus.OK, attach_llm_status(snap, llm_cfg)
+
+    if path == "/api/memory/policy":
+        snap = target_db.update_memory_policy(str(body.get("key", "")), bool(body.get("value", True)))
+        return "json", HTTPStatus.OK, attach_llm_status(snap, llm_cfg)
+
+    if path == "/api/history/save":
+        snap = target_db.append_chat_history(body)
+        return "json", HTTPStatus.OK, attach_llm_status(snap, llm_cfg)
+
     if path == "/api/actions/execute":
         snap = target_db.execute_action(
             action_id=str(body.get("action_id", "")),

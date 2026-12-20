@@ -977,8 +977,96 @@ def _build_scenarios() -> Dict[str, Dict[str, Any]]:
     }
 
 
+def _build_default_memories() -> List[Dict[str, Any]]:
+    return [
+        {
+            "id": "MEM-01",
+            "category": "经营原则",
+            "content": "主理人坚持不打全店低价价格战，面对商圈低价内卷优先采用单品轻量体验碗或定向老客券应对。",
+            "source": "过往对话自动提炼",
+            "enabled": True,
+            "updated_at": "11-26 14:20",
+        },
+        {
+            "id": "MEM-02",
+            "category": "货源偏好",
+            "content": "低温慢煮鸡胸肉首选「正大冷鲜直供」，哈斯牛油果泥对 24h 氧化发黑极度敏感，需重点监控冷链温控批次。",
+            "source": "品控复盘沉淀",
+            "enabled": True,
+            "updated_at": "11-25 10:15",
+        },
+        {
+            "id": "MEM-03",
+            "category": "消耗周期",
+            "content": "近 4 周开盒规律：哈斯牛油果泥约每 2.2 天耗尽 1 批，鸡胸肉约每 2.0 天耗尽 1 批，宜提前 12h 触发比价补货。",
+            "source": "台账周期模型学习",
+            "enabled": True,
+            "updated_at": "11-27 09:05",
+        },
+        {
+            "id": "MEM-04",
+            "category": "运力经验",
+            "content": "杨浦写字楼午高峰（11:30–13:30）遇强降雨极易触发骑手运力紧张与置休，属外部短期波动，切勿盲目打折。",
+            "source": "11-18 复盘沉淀",
+            "enabled": True,
+            "updated_at": "11-19 16:40",
+        },
+        {
+            "id": "MEM-05",
+            "category": "口径习惯",
+            "content": "日常巡检默认优先查看纯抖音本地生活原生数据，双周或月末复盘时再勾选合并美团、饿了么与京东外卖账单。",
+            "source": "主理人设置偏好",
+            "enabled": True,
+            "updated_at": "11-20 11:30",
+        },
+    ]
+
+
+def _build_default_memory_policy() -> Dict[str, bool]:
+    return {
+        "block_stale_metrics": True,
+        "block_fault_write": True,
+        "isolate_new_session": True,
+    }
+
+
+def _build_default_chat_history() -> List[Dict[str, Any]]:
+    return [
+        {
+            "id": "HIST-01",
+            "title": "招牌牛油果复购预警初查",
+            "created_at": "11-26 14:15",
+            "data_version_label": "11-26 历史数据快照",
+            "tools_used": ["query_business_funnel", "query_reviews_feedback"],
+            "user_query": "帮我看下这周周卡核销是不是有点变慢了？",
+            "reply_summary": "周卡核销率由 78.5% 小幅回落至 71.2%，评论区开始出现 2 条关于牛油果口感偏涩的苗头反馈，建议加强早班开盒效期巡检，并持续观察 3 天。",
+            "is_preset": True,
+        },
+        {
+            "id": "HIST-02",
+            "title": "午市新客券与千川净 ROI 复盘",
+            "created_at": "11-22 18:40",
+            "data_version_label": "11-22 历史数据快照",
+            "tools_used": ["query_business_funnel", "query_marketing_and_competitors"],
+            "user_query": "这周巨量本地推和新人满35减5券投得划算吗？",
+            "reply_summary": "扣除抽佣与原料成本后，本地推三文鱼拉新计划净 ROI 为 1.68（高于保本线 1.0），新人券核销率 32.4% 表现稳健；建议保持当前预算节奏，暂不扩投低客单计划。",
+            "is_preset": True,
+        },
+        {
+            "id": "HIST-03",
+            "title": "雨天午高峰骑手延迟复核",
+            "created_at": "11-18 15:10",
+            "data_version_label": "11-18 历史数据快照",
+            "tools_used": ["query_business_funnel"],
+            "user_query": "今天中午外卖少了不少单，要不要发个满减券冲一下？",
+            "reply_summary": "监测到杨浦区午市降雨导致运力紧张，同商圈大盘午市普遍下滑 14%，本店评分与复购未受影响。已按经营原则拦截盲目打折，建议维持正价并开启备餐保温提示。",
+            "is_preset": True,
+        },
+    ]
+
+
 class StoreDatabase:
-    """Thread-friendly mutable store state container with Todos, Actions, Scenarios, Faults, and Channel Imports."""
+    """Thread-friendly mutable store state container with Todos, Actions, Scenarios, Faults, Memory, History, and Channel Imports."""
 
     def __init__(self) -> None:
         self._presets = _build_scenarios()
@@ -991,6 +1079,9 @@ class StoreDatabase:
         self.todos: List[Dict[str, Any]] = []
         self.executed_actions: List[Dict[str, Any]] = []
         self.feedback_logs: List[Dict[str, Any]] = []
+        self.memories: List[Dict[str, Any]] = _build_default_memories()
+        self.memory_policy: Dict[str, bool] = _build_default_memory_policy()
+        self.chat_history: List[Dict[str, Any]] = _build_default_chat_history()
         self.data_version: int = 1
 
     def list_scenarios(self) -> List[Dict[str, str]]:
@@ -1024,6 +1115,9 @@ class StoreDatabase:
         self.todos = []
         self.executed_actions = []
         self.feedback_logs = []
+        self.memories = _build_default_memories()
+        self.memory_policy = _build_default_memory_policy()
+        self.chat_history = _build_default_chat_history()
         self.data_version += 1
         return self.get_snapshot()
 
@@ -1289,6 +1383,55 @@ class StoreDatabase:
         self.feedback_logs = self.feedback_logs[:40]
         return {"ok": True, "entry": entry, "total_count": len(self.feedback_logs)}
 
+    def add_memory(self, category: str, content: str, source: str = "主理人手动添加") -> Dict[str, Any]:
+        clean_content = str(content or "").strip()
+        if clean_content:
+            mem = {
+                "id": f"MEM-{len(self.memories) + 1:02d}-{int(datetime.now().timestamp()) % 1000}",
+                "category": str(category or "经营原则").strip() or "经营原则",
+                "content": clean_content,
+                "source": str(source or "主理人手动添加"),
+                "enabled": True,
+                "updated_at": datetime.now().strftime("%m-%d %H:%M"),
+            }
+            self.memories.insert(0, mem)
+        return self.get_snapshot()
+
+    def toggle_memory(self, mem_id: str, enabled: bool) -> Dict[str, Any]:
+        for m in self.memories:
+            if m["id"] == mem_id:
+                m["enabled"] = bool(enabled)
+                break
+        return self.get_snapshot()
+
+    def delete_memory(self, mem_id: str) -> Dict[str, Any]:
+        self.memories = [m for m in self.memories if m["id"] != mem_id]
+        return self.get_snapshot()
+
+    def update_memory_policy(self, key: str, value: bool) -> Dict[str, Any]:
+        if key in self.memory_policy:
+            self.memory_policy[key] = bool(value)
+        return self.get_snapshot()
+
+    def append_chat_history(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        user_q = str(payload.get("user_query", "") or "").strip()
+        reply_s = str(payload.get("reply_summary", "") or "").strip()
+        if user_q and reply_s:
+            title = str(payload.get("title", "") or user_q[:18]).strip()
+            entry = {
+                "id": f"HIST-LIVE-{int(datetime.now().timestamp()) % 100000}",
+                "title": title,
+                "created_at": datetime.now().strftime("%m-%d %H:%M"),
+                "data_version_label": f"实时诊断快照 (v{self.data_version})",
+                "tools_used": list(payload.get("tools_used") or []),
+                "user_query": user_q,
+                "reply_summary": reply_s[:360],
+                "is_preset": False,
+            }
+            self.chat_history.insert(0, entry)
+            self.chat_history = self.chat_history[:12]
+        return self.get_snapshot()
+
     def export_state_dict(self) -> Dict[str, Any]:
         return {
             "scenario_id": self.current_scenario_id,
@@ -1297,6 +1440,9 @@ class StoreDatabase:
             "todos": deepcopy(self.todos),
             "executed_actions": deepcopy(self.executed_actions),
             "feedback_logs": deepcopy(self.feedback_logs),
+            "memories": deepcopy(self.memories),
+            "memory_policy": deepcopy(self.memory_policy),
+            "chat_history": deepcopy(self.chat_history),
             "data": deepcopy(self.data),
         }
 
@@ -1331,6 +1477,15 @@ class StoreDatabase:
             fb_logs = state_dict.get("feedback_logs")
             if isinstance(fb_logs, list):
                 inst.feedback_logs = deepcopy(fb_logs)
+            mems = state_dict.get("memories")
+            if isinstance(mems, list):
+                inst.memories = deepcopy(mems)
+            mpol = state_dict.get("memory_policy")
+            if isinstance(mpol, dict):
+                inst.memory_policy.update({k: bool(v) for k, v in mpol.items() if k in inst.memory_policy})
+            chist = state_dict.get("chat_history")
+            if isinstance(chist, list):
+                inst.chat_history = deepcopy(chist)
             inst.data = deepcopy(data)
         return inst
 
@@ -1343,5 +1498,8 @@ class StoreDatabase:
             "faults": deepcopy(self.faults),
             "todos": deepcopy(self.todos),
             "executed_actions": deepcopy(self.executed_actions),
+            "memories": deepcopy(self.memories),
+            "memory_policy": deepcopy(self.memory_policy),
+            "chat_history": deepcopy(self.chat_history),
             "data": deepcopy(self.data),
         }

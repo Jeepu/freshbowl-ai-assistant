@@ -25,6 +25,10 @@ const ICONS = {
   bookOpen: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`,
   messageSquare: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
   starLg: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
+  brain: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.54Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.54Z"/></svg>`,
+  camera: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>`,
+  mic: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>`,
+  keyboard: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 17h10"/></svg>`,
 };
 
 const RAG_KB_DOCS = {
@@ -134,6 +138,9 @@ function buildClientState() {
     faults: state.snapshot.faults,
     todos: state.snapshot.todos,
     executed_actions: state.snapshot.executed_actions,
+    memories: state.snapshot.memories,
+    memory_policy: state.snapshot.memory_policy,
+    chat_history: state.snapshot.chat_history,
     data: state.snapshot.data,
   };
 }
@@ -290,6 +297,13 @@ function syncChromeUI() {
   todoBadge.textContent = todoCount;
   todoBadge.classList.toggle("hidden", todoCount === 0);
 
+  const enabledMemCount = (snap.memories || []).filter((m) => m.enabled).length;
+  const memBadge = document.getElementById("badge-memories");
+  if (memBadge) {
+    memBadge.textContent = enabledMemCount;
+    memBadge.classList.toggle("hidden", enabledMemCount === 0);
+  }
+
   const topTodoPill = document.getElementById("topbar-todo-pill");
   const topLivePill = document.getElementById("topbar-live-pill");
   if (todoCount > 0) {
@@ -436,7 +450,7 @@ function checkStaleBanner() {
 }
 
 // --- View Navigation ---
-function switchView(viewName) {
+async function switchView(viewName) {
   state.activeView = viewName;
   document.querySelectorAll(".rail-item[data-view]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === viewName);
@@ -444,6 +458,9 @@ function switchView(viewName) {
   document.querySelectorAll(".stage-view").forEach((sec) => {
     sec.classList.toggle("active", sec.id === `view-${viewName}`);
   });
+  if (viewName === "todos" || viewName === "memory") {
+    await inFlightMutation;
+  }
   renderCurrentView();
   if (viewName === "assistant") checkStaleBanner();
 }
@@ -451,6 +468,7 @@ function switchView(viewName) {
 function renderCurrentView() {
   if (!state.snapshot) return;
   if (state.activeView === "todos") renderTodosView();
+  if (state.activeView === "memory") renderMemoryView();
   if (state.activeView === "ingredients") renderIngredientsPage();
   if (state.activeView === "funnel_reviews") renderFunnelReviewsPage();
   if (state.activeView === "marketing") renderMarketingPage();
@@ -785,6 +803,21 @@ function mountAssistantExtras(el, res) {
     `;
   }
 
+  const memCtx = res.memory_context || null;
+  if (memCtx) {
+    const usedCats = (memCtx.used_memories || []).map((m) => m.category).filter(Boolean);
+    const pillCls = memCtx.write_blocked ? "memory-hit-pill blocked" : "memory-hit-pill";
+    const pillMain = memCtx.write_blocked
+      ? `记忆防污染已触发 · ${escapeHtml(memCtx.guardrail_note || "故障/缺数轮次禁止写入长期记忆")}`
+      : `AI 记忆治理 · 已调用 ${usedCats.length} 条长期偏好${usedCats.length ? `（${escapeHtml(usedCats.join(" · "))}）` : ""} · 实时数值已强制重新拉库`;
+    html += `
+      <button type="button" class="${pillCls}" data-goto-memory="1">
+        <span>${pillMain}</span>
+        <span style="font-weight:650;white-space:nowrap;">管理记忆 →</span>
+      </button>
+    `;
+  }
+
   const ragDocs = selectRagCitations(res);
   if (ragDocs.length) {
     html += `
@@ -883,6 +916,10 @@ function mountAssistantExtras(el, res) {
 
   el.querySelectorAll("[data-rag-doc]").forEach((btn) => {
     btn.addEventListener("click", () => openRagModal(btn.dataset.ragDoc));
+  });
+
+  el.querySelectorAll("[data-goto-memory]").forEach((btn) => {
+    btn.addEventListener("click", () => switchView("memory"));
   });
 
   bindResponseFeedback(el, res);
@@ -1000,6 +1037,20 @@ async function sendMessage(textOverride) {
         state.lastResponse = finalRes;
         state.lastEvaluatedVersion = finalRes.data_version;
         state.revealedWidgets = [...(finalRes.ui_directives?.active_widgets || [])];
+        if (!finalRes.memory_context?.write_blocked) {
+          apiPost("/api/history/save", {
+            title: text.slice(0, 18),
+            user_query: text,
+            reply_summary: String(finalRes.reply || "").replace(/[#*`>]/g, "").slice(0, 260),
+            tools_used: (finalRes.tool_calls || []).map((t) => t.tool),
+          })
+            .then((updatedSnap) => {
+              if (updatedSnap && updatedSnap.chat_history) {
+                state.snapshot.chat_history = updatedSnap.chat_history;
+              }
+            })
+            .catch(() => {});
+        }
       }
 
       // Render final node strip cleanly
@@ -1662,6 +1713,216 @@ function renderTodosView() {
   });
 }
 
+function renderMemoryView() {
+  const container = document.getElementById("memory-view-content");
+  if (!container || !state.snapshot) return;
+
+  const memories = state.snapshot.memories || [];
+  const enabledCount = memories.filter((m) => m.enabled).length;
+  const policy = state.snapshot.memory_policy || {
+    block_stale_metrics: true,
+    block_fault_write: true,
+    isolate_new_session: true,
+  };
+  const historyList = state.snapshot.chat_history || [];
+  const shortTurns = Math.floor((state.history || []).length / 2);
+
+  const memRowsHtml = memories
+    .map(
+      (m) => `
+      <div class="memory-item-row ${m.enabled ? "" : "disabled"}">
+        <div class="memory-item-body">
+          <div class="memory-item-meta">
+            <span class="tag-pill ${m.enabled ? "green" : "blue"}">${escapeHtml(m.category)}</span>
+            <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(m.source || "系统沉淀")} · 更新于 ${escapeHtml(m.updated_at || "近期")}</span>
+          </div>
+          <div class="memory-item-text">${escapeHtml(m.content)}</div>
+        </div>
+        <div class="memory-item-actions">
+          <label class="switch-toggle" style="font-size:11.5px;">
+            <input type="checkbox" data-mem-toggle="${escapeHtml(m.id)}" ${m.enabled ? "checked" : ""} />
+            <span>${m.enabled ? "已注入" : "已停用"}</span>
+          </label>
+          <button type="button" class="memory-del-btn" data-mem-del="${escapeHtml(m.id)}" title="删除此记忆">删除</button>
+        </div>
+      </div>
+    `
+    )
+    .join("");
+
+  const histCardsHtml = historyList
+    .map(
+      (h) => `
+      <div class="history-card">
+        <div class="history-card-head">
+          <strong style="font-size:13px;color:var(--text-primary);">${escapeHtml(h.title)}</strong>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="tag-pill ${h.is_preset ? "blue" : "green"}">${escapeHtml(h.data_version_label || "历史快照")}</span>
+            <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(h.created_at || "")}</span>
+          </div>
+        </div>
+        <div class="history-readonly-bar">
+          只读历史快照 · 记忆防污染约束：回看历史不覆盖实时经营数据，新诊断将自动隔离本条历史数值。
+        </div>
+        <div class="history-q">主理人问：${escapeHtml(h.user_query)}</div>
+        <div class="history-a">AI 结论：${escapeHtml(h.reply_summary)}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;flex-wrap:wrap;gap:6px;">
+          <span style="font-size:11px;color:var(--text-muted);">曾调用工具：${escapeHtml((h.tools_used || []).join(" · ") || "基础漏斗")}</span>
+          <button type="button" class="secondary-btn" data-reask-hist="${escapeHtml(h.user_query)}" style="padding:4px 10px;font-size:11.5px;">用最新数据重新排查 →</button>
+        </div>
+      </div>
+    `
+    )
+    .join("");
+
+  container.innerHTML = `
+    <div class="memory-tier-grid">
+      <div class="memory-tier-card">
+        <div class="memory-tier-title">
+          <span>① 短期工作记忆（会话内）</span>
+          <span class="tag-pill blue">当前 ${shortTurns} 轮</span>
+        </div>
+        <div class="memory-tier-desc">
+          用于衔接多轮连续追问与代词指代（如“查那批牛油果”）；点击「回到首页」或切换独立诊断话题时自动清空隔离，防止旧问题串台。
+        </div>
+      </div>
+      <div class="memory-tier-card">
+        <div class="memory-tier-title">
+          <span>② 长期门店记忆（跨会话）</span>
+          <span class="tag-pill green">${enabledCount} / ${memories.length} 条启用</span>
+        </div>
+        <div class="memory-tier-desc">
+          只沉淀老板稳定的经营原则、常用冷链货源、原料消耗周期与口径习惯；已真实注入 DeepSeek 系统上下文，支持随时开关或手动新增。
+        </div>
+      </div>
+      <div class="memory-tier-card guard">
+        <div class="memory-tier-title">
+          <span>③ 记忆禁读与防污染红线</span>
+          <span class="tag-pill amber">强约束生效</span>
+        </div>
+        <div class="memory-tier-desc">
+          实时营收、差评与库存效期<strong>严禁从记忆背诵</strong>，必须实时调工具拉库；接口 503 或缺数轮次严禁写入长期记忆，杜绝脏数据污染。
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:16px;align-items:start;">
+      <div class="ev-card">
+        <div class="ev-card-head" style="margin-bottom:10px;">
+          <div class="ev-card-title">长期门店记忆库（透明可控 · 实时影响 AI 推理）</div>
+          <span class="tag-pill green">实时注入 DeepSeek</span>
+        </div>
+        <div class="form-row" style="margin-bottom:12px;">
+          <div>
+            <div class="kpi-label">记忆分类</div>
+            <select id="new-mem-cat" class="mac-input" style="width:108px;">
+              <option value="经营原则">经营原则</option>
+              <option value="货源偏好">货源偏好</option>
+              <option value="消耗周期">消耗周期</option>
+              <option value="运力经验">运力经验</option>
+              <option value="口径习惯">口径习惯</option>
+            </select>
+          </div>
+          <div style="flex:1;min-width:180px;">
+            <div class="kpi-label">教 AI 记住一条新的门店习惯或原则</div>
+            <input id="new-mem-text" class="mac-input" style="width:100%;" placeholder="如：周末午市备货量通常比工作日少 25%，勿过度补货" />
+          </div>
+          <button type="button" id="add-mem-btn" class="accent-btn">写入长期记忆</button>
+        </div>
+        ${memRowsHtml || '<p style="font-size:12.5px;color:var(--text-muted);">暂无长期记忆，可在上方手动添加。</p>'}
+      </div>
+
+      <div class="ev-card">
+        <div class="ev-card-head" style="margin-bottom:10px;">
+          <div class="ev-card-title">记忆读取与写入约束策略（何时读 / 何时不读）</div>
+          <span class="tag-pill amber">防幻觉护栏</span>
+        </div>
+        <div class="policy-row">
+          <div>
+            <strong>禁止从历史记忆读取实时财务与库存数值</strong>
+            <span>营收、净 ROI、差评条数与效期小时数必须每轮实时调工具拉库，data_version 变更即失效旧结论。</span>
+          </div>
+          <label class="switch-toggle">
+            <input type="checkbox" data-policy-key="block_stale_metrics" ${policy.block_stale_metrics ? "checked" : ""} />
+          </label>
+        </div>
+        <div class="policy-row">
+          <div>
+            <strong>故障（503）与样本不足轮次禁止写入记忆</strong>
+            <span>防止接口超时或残缺推理结果沉淀为脏记忆，污染后续正常经营诊断。</span>
+          </div>
+          <label class="switch-toggle">
+            <input type="checkbox" data-policy-key="block_fault_write" ${policy.block_fault_write ? "checked" : ""} />
+          </label>
+        </div>
+        <div class="policy-row">
+          <div>
+            <strong>切换独立诊断或回首页自动隔离短期上下文</strong>
+            <span>避免上一轮讨论的「牛油果品控问题」串台干扰新一轮的「千川投流」或「暴雨天」排查。</span>
+          </div>
+          <label class="switch-toggle">
+            <input type="checkbox" data-policy-key="isolate_new_session" ${policy.isolate_new_session ? "checked" : ""} />
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="ev-card">
+      <div class="ev-card-head" style="margin-bottom:10px;">
+        <div class="ev-card-title">历史诊断记录（只读归档快照 · 共 ${historyList.length} 条）</div>
+        <span class="tag-pill blue">自动保存有效诊断 · 仅作回溯参考</span>
+      </div>
+      ${histCardsHtml || '<p style="font-size:12.5px;color:var(--text-muted);">暂无历史诊断记录。</p>'}
+    </div>
+  `;
+
+  container.querySelector("#add-mem-btn").addEventListener("click", async () => {
+    const cat = container.querySelector("#new-mem-cat").value;
+    const text = container.querySelector("#new-mem-text").value.trim();
+    if (!text) {
+      showToast("请先输入希望 AI 记住的门店偏好或原则");
+      return;
+    }
+    state.snapshot = await apiPost("/api/memory/add", { category: cat, content: text });
+    syncChromeUI();
+    renderMemoryView();
+    showToast(`已写入长期记忆【${cat}】，后续诊断将自动遵循`);
+  });
+
+  container.querySelectorAll("[data-mem-toggle]").forEach((cb) => {
+    cb.addEventListener("change", async () => {
+      state.snapshot = await apiPost("/api/memory/toggle", { id: cb.dataset.memToggle, enabled: cb.checked });
+      syncChromeUI();
+      renderMemoryView();
+      showToast(cb.checked ? "已启用该条长期记忆注入" : "已暂停该条长期记忆注入");
+    });
+  });
+
+  container.querySelectorAll("[data-mem-del]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      state.snapshot = await apiPost("/api/memory/delete", { id: btn.dataset.memDel });
+      syncChromeUI();
+      renderMemoryView();
+      showToast("已删除该条长期记忆");
+    });
+  });
+
+  container.querySelectorAll("[data-policy-key]").forEach((cb) => {
+    cb.addEventListener("change", async () => {
+      state.snapshot = await apiPost("/api/memory/policy", { key: cb.dataset.policyKey, value: cb.checked });
+      showToast("已更新 AI 记忆防污染约束策略");
+    });
+  });
+
+  container.querySelectorAll("[data-reask-hist]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const q = btn.dataset.reaskHist;
+      resetToHomeHero();
+      sendMessage(q);
+    });
+  });
+}
+
 // --- Manual Pages ---
 function renderIngredientsPage() {
   const snap = state.snapshot;
@@ -1723,7 +1984,39 @@ function renderIngredientsPage() {
     </div>
 
     <div class="ev-card" style="margin-bottom:16px;">
-      <div class="ev-card-title" style="margin-bottom:10px;">开店前登记新开盒食材（记录批次与供应商）</div>
+      <div class="ai-entry-head">
+        <div class="ev-card-title">开店前登记新开盒食材（记录批次与供应商）</div>
+        <div class="ai-entry-dropdown-wrap" id="ai-entry-dropdown-wrap">
+          <button type="button" class="ai-entry-trigger" id="ai-entry-trigger-btn">
+            ${ICONS.sparkles}
+            <span>AI 快捷录入</span>
+            ${ICONS.chevronDown}
+          </button>
+          <div class="ai-entry-menu hidden" id="ai-entry-menu">
+            <button type="button" class="ai-entry-menu-item" data-ai-entry-mode="photo">
+              <span class="ai-entry-menu-icon">${ICONS.camera}</span>
+              <span class="ai-entry-menu-text">
+                <strong>拍照识别录入（OCR + 时间戳）</strong>
+                <span>拍摄原料标签，AI 自动提取文字并叠加当前系统时间入账</span>
+              </span>
+            </button>
+            <button type="button" class="ai-entry-menu-item" data-ai-entry-mode="voice">
+              <span class="ai-entry-menu-icon">${ICONS.mic}</span>
+              <span class="ai-entry-menu-text">
+                <strong>语音口述录入（AI 语音转台账）</strong>
+                <span>直接口述开盒食材、供应商与温区，AI 自动结构化填表</span>
+              </span>
+            </button>
+            <button type="button" class="ai-entry-menu-item" data-ai-entry-mode="text">
+              <span class="ai-entry-menu-icon">${ICONS.keyboard}</span>
+              <span class="ai-entry-menu-text">
+                <strong>手动文本录入</strong>
+                <span>聚焦下方表单手工填写批次与供应商信息</span>
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
       <div class="form-row">
         <div>
           <div class="kpi-label">食材名称</div>
@@ -1788,6 +2081,191 @@ function renderIngredientsPage() {
       openProcurementModal(btn.dataset.bid);
     });
   });
+
+  const entryTrigger = document.getElementById("ai-entry-trigger-btn");
+  const entryMenu = document.getElementById("ai-entry-menu");
+  if (entryTrigger && entryMenu) {
+    entryTrigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      entryMenu.classList.toggle("hidden");
+    });
+    entryMenu.querySelectorAll("[data-ai-entry-mode]").forEach((item) => {
+      item.addEventListener("click", () => {
+        entryMenu.classList.add("hidden");
+        const mode = item.dataset.aiEntryMode;
+        if (mode === "text") {
+          const inp = document.getElementById("new-ing-name");
+          if (inp) {
+            inp.focus();
+            showToast("已切换至手动文本录入，请填写食材信息后点击「记录开盒批次」");
+          }
+        } else {
+          openAiEntryModal(mode);
+        }
+      });
+    });
+  }
+}
+
+function getNowTimestampLabel() {
+  const now = new Date();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mi = String(now.getMinutes()).padStart(2, "0");
+  return `${mm}-${dd} ${hh}:${mi}`;
+}
+
+function openAiEntryModal(mode) {
+  const overlay = document.getElementById("ai-entry-modal-overlay");
+  const titleEl = document.getElementById("ai-entry-modal-title");
+  const subEl = document.getElementById("ai-entry-modal-sub");
+  const bodyEl = document.getElementById("ai-entry-modal-body");
+  if (!overlay || !bodyEl) return;
+
+  const isPhoto = mode === "photo";
+  const presets = isPhoto
+    ? [
+        {
+          id: "p1",
+          label: "拍摄：智利哈斯牛油果原箱标签",
+          rawText: "【包装文字提取】品名：智利哈斯牛油果泥（净重2kg）｜供货商：沪鲜直采冷链｜储存条件：冷藏 2-4℃｜开盒保质期：24h",
+          name: "哈斯牛油果泥（新箱）",
+          supplier: "沪鲜直采冷链",
+          zone: "冷藏 2-4℃",
+          life: 24,
+          sku: "招牌牛油果鸡胸轻食碗",
+        },
+        {
+          id: "p2",
+          label: "拍摄：正大低温慢煮鸡胸肉贴纸",
+          rawText: "【包装文字提取】品名：正大低温慢煮鸡胸肉｜供货商：正大冷鲜直供｜储存条件：冷藏 0-4℃｜开袋保质期：36h",
+          name: "低温慢煮鸡胸肉（新拆）",
+          supplier: "正大冷鲜直供",
+          zone: "冷藏 0-4℃",
+          life: 36,
+          sku: "招牌牛油果鸡胸轻食碗",
+        },
+      ]
+    : [
+        {
+          id: "v1",
+          label: "口述示例 1：早班开盒羽衣甘蓝",
+          rawText: "“刚开了两箱有机羽衣甘蓝，绿谷有机农场今早送的，放进保鲜风幕柜了，保质期 48 小时，全线沙拉碗都在用。”",
+          name: "有机羽衣甘蓝（早班新开）",
+          supplier: "绿谷有机农场",
+          zone: "保鲜风幕柜",
+          life: 48,
+          sku: "全线沙拉碗",
+        },
+        {
+          id: "v2",
+          label: "口述示例 2：午市前补开三文鱼丁",
+          rawText: "“现在刚开一盒挪威三文鱼丁，挪威极地水产直供，放在 0-2 度冰鲜台，保质期 24 小时，用来做炙烤三文鱼藜麦碗。”",
+          name: "挪威三文鱼丁（午市新开）",
+          supplier: "挪威极地水产",
+          zone: "冰鲜 0-2℃",
+          life: 24,
+          sku: "炙烤三文鱼藜麦碗",
+        },
+      ];
+
+  let activeIdx = 0;
+
+  const renderBody = () => {
+    const p = presets[activeIdx];
+    const nowStamp = getNowTimestampLabel();
+    titleEl.textContent = isPhoto ? "拍照识别录入 · AI OCR + 系统时间戳（轻仿真演示）" : "语音口述录入 · AI 语音转台账（轻仿真演示）";
+    subEl.textContent = isPhoto
+      ? "模拟拍摄食材包装标签：AI 提取文字信息 + 自动叠加系统当前时间，5 秒完成开盒建档。"
+      : "模拟后厨忙碌时直接语音口述：AI 自动识别食材、供应商、温区与当前时间，结构化写入台账。";
+
+    bodyEl.innerHTML = `
+      <div class="ai-preset-grid">
+        ${presets
+          .map(
+            (pr, i) => `
+          <button type="button" class="ai-preset-card ${i === activeIdx ? "active" : ""}" data-ai-preset="${i}">
+            <strong>${escapeHtml(pr.label)}</strong>
+            <span>点击模拟${isPhoto ? "拍照识别" : "语音输入"}并解析字段</span>
+          </button>
+        `
+          )
+          .join("")}
+      </div>
+
+      <div class="parse-steps">
+        <div>1. ${isPhoto ? "视觉模型提取包装文字" : "语音转写口述原话"}：${escapeHtml(p.rawText)}</div>
+        <div>2. 自动获取系统当前时间：<strong>${escapeHtml(nowStamp)}</strong>（自动写入开盒时间戳）</div>
+        <div>3. 已结构化映射以下字段（支持人工微调后一键入账）：</div>
+      </div>
+
+      <div class="ai-extract-preview">
+        <div class="ai-extract-field">
+          <label>食材名称</label>
+          <input id="ai-ex-name" class="mac-input" value="${escapeHtml(p.name)}" />
+        </div>
+        <div class="ai-extract-field">
+          <label>进货供应商</label>
+          <input id="ai-ex-sup" class="mac-input" value="${escapeHtml(p.supplier)}" />
+        </div>
+        <div class="ai-extract-field">
+          <label>存放温区</label>
+          <input id="ai-ex-zone" class="mac-input" value="${escapeHtml(p.zone)}" />
+        </div>
+        <div class="ai-extract-field">
+          <label>保质期 (h)</label>
+          <input id="ai-ex-life" type="number" class="mac-input" value="${p.life}" />
+        </div>
+        <div class="ai-extract-field">
+          <label>系统自动时间戳</label>
+          <input id="ai-ex-time" class="mac-input" value="${escapeHtml(nowStamp)} (AI 自动获取)" readonly />
+        </div>
+        <div class="ai-extract-field">
+          <label>关联菜品</label>
+          <input id="ai-ex-sku" class="mac-input" value="${escapeHtml(p.sku)}" />
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+        <button type="button" class="secondary-btn" id="ai-ex-cancel">取消</button>
+        <button type="button" class="accent-btn" id="ai-ex-confirm">确认并一键入账</button>
+      </div>
+    `;
+
+    bodyEl.querySelectorAll("[data-ai-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeIdx = Number(btn.dataset.aiPreset);
+        renderBody();
+      });
+    });
+    bodyEl.querySelector("#ai-ex-cancel").addEventListener("click", closeAiEntryModal);
+    bodyEl.querySelector("#ai-ex-confirm").addEventListener("click", async () => {
+      const lifeVal = Number(bodyEl.querySelector("#ai-ex-life").value || 24);
+      state.snapshot = await apiPost("/api/ingredient/add", {
+        name: bodyEl.querySelector("#ai-ex-name").value.trim() || p.name,
+        supplier: bodyEl.querySelector("#ai-ex-sup").value.trim() || p.supplier,
+        storage_zone: bodyEl.querySelector("#ai-ex-zone").value.trim() || p.zone,
+        opened_by: isPhoto ? "AI 拍照 OCR 自动建档" : "AI 语音口述自动建档",
+        opened_at: `${getNowTimestampLabel()} · AI 识别`,
+        shelf_life_hours: lifeVal,
+        remaining_hours: lifeVal,
+        linked_skus: [bodyEl.querySelector("#ai-ex-sku").value.trim() || p.sku],
+      });
+      closeAiEntryModal();
+      syncChromeUI();
+      renderIngredientsPage();
+      showToast(`已通过「${isPhoto ? "拍照识别" : "语音口述"}」叠加当前时间完成开盒入账`);
+    });
+  };
+
+  renderBody();
+  overlay.classList.remove("hidden");
+}
+
+function closeAiEntryModal() {
+  const overlay = document.getElementById("ai-entry-modal-overlay");
+  if (overlay) overlay.classList.add("hidden");
 }
 
 function buildProcurementOptions(batch) {
@@ -3075,6 +3553,28 @@ function bindEvents() {
       if (e.target.id === "account-info-modal-overlay") closeAccountInfoModal();
     });
   }
+
+  const closeAiEntryBtn = document.getElementById("close-ai-entry-modal-btn");
+  if (closeAiEntryBtn) closeAiEntryBtn.addEventListener("click", closeAiEntryModal);
+  const aiEntryOverlay = document.getElementById("ai-entry-modal-overlay");
+  if (aiEntryOverlay) {
+    aiEntryOverlay.addEventListener("click", (e) => {
+      if (e.target.id === "ai-entry-modal-overlay") closeAiEntryModal();
+    });
+  }
+  const memNewDiagBtn = document.getElementById("memory-new-diag-btn");
+  if (memNewDiagBtn) {
+    memNewDiagBtn.addEventListener("click", () => {
+      resetToHomeHero();
+      showToast("已携带当前启用的长期门店记忆回到首页");
+    });
+  }
+  document.addEventListener("click", (e) => {
+    const entryMenu = document.getElementById("ai-entry-menu");
+    if (entryMenu && !entryMenu.classList.contains("hidden") && !e.target.closest("#ai-entry-dropdown-wrap")) {
+      entryMenu.classList.add("hidden");
+    }
+  });
 
   document.getElementById("send-btn").addEventListener("click", () => sendMessage());
   const chatInputEl = document.getElementById("chat-input");
