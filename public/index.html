@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>青禾轻食 FreshBowl · 智能经营工作台</title>
+  <title>商家经营助手 · AI 智能经营工作台</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -19,8 +19,11 @@
           </div>
           <div class="brand-lockup">
             <span class="brand-mark" id="brand-icon-slot"></span>
-            <span class="brand-name">青禾轻食 FreshBowl</span>
-            <span class="brand-branch">上海杨浦店</span>
+            <span class="brand-name">商家经营助手</span>
+            <button type="button" class="brand-tenant-pill" id="brand-tenant-btn" title="当前登录入驻门店（点击查看账号与切换门店）">
+              <span class="tenant-dot"></span>
+              <span>春信轻食 · 上海杨浦店</span>
+            </button>
           </div>
         </div>
 
@@ -47,6 +50,10 @@
           <button id="demo-drawer-btn" class="glass-btn subtle" title="打开评委演示与数据控制台">
             <span id="demo-icon-slot"></span>
             <span>演示控制台</span>
+          </button>
+          <button id="account-menu-btn" class="account-avatar-btn" title="商家账号管理、设置与关于我们" aria-haspopup="true" aria-expanded="false">
+            <span class="avatar-monogram">春</span>
+            <span class="avatar-online-dot"></span>
           </button>
         </div>
       </header>
@@ -387,6 +394,72 @@
       </div>
       <div class="fb-drawer-body" id="fb-drawer-body"></div>
     </aside>
+  </div>
+
+  <!-- Google-Style Top-Right Merchant Account & Settings Popover -->
+  <div id="account-popover" class="account-popover hidden" role="menu" aria-label="商家账号与平台设置">
+    <div class="acct-profile-card">
+      <div class="acct-email-row">
+        <span id="acct-email-text">store@chunxin-fresh.cn</span>
+        <span class="acct-verified-chip">已认证入驻</span>
+      </div>
+      <div class="acct-avatar-lg">春</div>
+      <div class="acct-store-title">春信轻食 FreshBowl</div>
+      <div class="acct-store-sub">上海杨浦店 · 标准版商户（ID: FB-SH-001）</div>
+      <button type="button" class="acct-manage-btn" id="acct-manage-profile-btn">管理商家账号与门店资料</button>
+    </div>
+
+    <div class="acct-section">
+      <div class="acct-section-label">多门店 SaaS 工作空间</div>
+      <div class="acct-store-item active">
+        <span class="acct-mini-avatar">春</span>
+        <div class="acct-store-item-info">
+          <strong>春信轻食 · 上海杨浦店</strong>
+          <span>当前已登录演示门店</span>
+        </div>
+        <span class="acct-check-badge">当前</span>
+      </div>
+      <button type="button" class="acct-menu-row" id="acct-add-store-btn">
+        <span class="acct-row-icon">+</span>
+        <span>接入 / 切换其他品牌门店（支持任意商家入驻）</span>
+      </button>
+    </div>
+
+    <div class="acct-section">
+      <div class="acct-menu-row acct-theme-row">
+        <span>外观偏好设置</span>
+        <div class="acct-theme-seg">
+          <button type="button" class="acct-seg-btn" data-set-theme="light">浅色</button>
+          <button type="button" class="acct-seg-btn" data-set-theme="dark">深色</button>
+        </div>
+      </div>
+      <button type="button" class="acct-menu-row" id="acct-about-btn">
+        <span class="acct-row-icon">i</span>
+        <span>关于「商家经营助手」 (About)</span>
+      </button>
+      <button type="button" class="acct-menu-row danger" id="acct-logout-btn">
+        <span class="acct-row-icon">↪</span>
+        <span>退出当前门店登录（仿真登录体验）</span>
+      </button>
+    </div>
+
+    <div class="acct-popover-foot">
+      <span>商家经营助手 v1.0 · 隐私隔离与多租户架构</span>
+    </div>
+  </div>
+
+  <!-- Account Profile / About / Simulated Login Modal -->
+  <div id="account-info-modal-overlay" class="modal-overlay hidden">
+    <div class="glass-modal acct-info-modal" role="dialog" aria-modal="true" aria-labelledby="acct-info-modal-title">
+      <div class="modal-head">
+        <div>
+          <h3 id="acct-info-modal-title">商家账号管理</h3>
+          <p id="acct-info-modal-sub">商家经营助手 · 多租户工作空间</p>
+        </div>
+        <button id="close-acct-info-modal-btn" class="icon-close-btn" title="关闭">✕</button>
+      </div>
+      <div id="acct-info-modal-body" class="modal-body"></div>
+    </div>
   </div>
 
   <!-- macOS HUD Toast -->

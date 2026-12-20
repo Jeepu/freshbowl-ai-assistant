@@ -1,4 +1,4 @@
-/* 青禾轻食 FreshBowl v0.3 — 2-Round Branching SSE + Apple Vibrancy Workbench */
+/* 商家经营助手 (Demo Store: 春信轻食 FreshBowl) — 2-Round Branching SSE + Apple Vibrancy Workbench */
 
 const ICONS = {
   sparkles: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.1L19 10l-5.2 1.9L12 17l-1.8-5.1L5 10l5.2-1.9L12 3z"/><path d="M19 3v4M21 5h-4M5 17v4M7 19H3"/></svg>`,
@@ -80,7 +80,7 @@ const RAG_KB_DOCS = {
   },
   attribution_manual: {
     id: "attribution_manual",
-    title: "《青禾轻食单店精细化经营归因排查手册》",
+    title: "《商家经营助手 · 轻食单店精细化经营归因手册》",
     category: "商家经营方法论知识库",
     chunkId: "KB-PLAY-002",
     score: "0.88",
@@ -242,6 +242,9 @@ function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
   document.getElementById("theme-icon-slot").innerHTML = theme === "light" ? ICONS.sun : ICONS.moon;
   document.getElementById("theme-label").textContent = theme === "light" ? "浅色" : "深色";
+  document.querySelectorAll("[data-set-theme]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.setTheme === theme);
+  });
 }
 
 function injectStaticIcons() {
@@ -2660,6 +2663,7 @@ async function renderMcpPage() {
 // --- Judge Demo Slide-Over Drawer ---
 function openDrawer(tab) {
   if (state.feedbackDrawerOpen) toggleFeedbackDrawer(false);
+  toggleAccountPopover(false);
   state.drawerOpen = true;
   if (tab) state.drawerTab = tab;
   document.getElementById("demo-drawer-overlay").classList.remove("hidden");
@@ -3026,6 +3030,52 @@ function bindEvents() {
   if (fbPullTab) fbPullTab.addEventListener("click", () => toggleFeedbackDrawer(true));
   if (closeFbBtn) closeFbBtn.addEventListener("click", () => toggleFeedbackDrawer(false));
 
+  const acctBtn = document.getElementById("account-menu-btn");
+  const tenantBtn = document.getElementById("brand-tenant-btn");
+  if (acctBtn) {
+    acctBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const pop = document.getElementById("account-popover");
+      toggleAccountPopover(pop?.classList.contains("hidden"));
+    });
+  }
+  if (tenantBtn) {
+    tenantBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleAccountPopover(true);
+    });
+  }
+  document.addEventListener("click", (e) => {
+    const pop = document.getElementById("account-popover");
+    if (!pop || pop.classList.contains("hidden")) return;
+    if (!pop.contains(e.target) && !e.target.closest("#account-menu-btn") && !e.target.closest("#brand-tenant-btn")) {
+      toggleAccountPopover(false);
+    }
+  });
+  document.querySelectorAll("[data-set-theme]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      applyTheme(btn.dataset.setTheme);
+      showToast(`已切换为${btn.dataset.setTheme === "light" ? "浅色" : "深色"}毛玻璃外观`);
+    });
+  });
+  const manageBtn = document.getElementById("acct-manage-profile-btn");
+  if (manageBtn) manageBtn.addEventListener("click", () => openAccountInfoModal("profile"));
+  const addStoreBtn = document.getElementById("acct-add-store-btn");
+  if (addStoreBtn) addStoreBtn.addEventListener("click", () => openAccountInfoModal("switch"));
+  const aboutBtn = document.getElementById("acct-about-btn");
+  if (aboutBtn) aboutBtn.addEventListener("click", () => openAccountInfoModal("about"));
+  const logoutBtn = document.getElementById("acct-logout-btn");
+  if (logoutBtn) logoutBtn.addEventListener("click", () => openAccountInfoModal("login"));
+
+  const closeAcctModalBtn = document.getElementById("close-acct-info-modal-btn");
+  if (closeAcctModalBtn) closeAcctModalBtn.addEventListener("click", closeAccountInfoModal);
+  const acctOverlay = document.getElementById("account-info-modal-overlay");
+  if (acctOverlay) {
+    acctOverlay.addEventListener("click", (e) => {
+      if (e.target.id === "account-info-modal-overlay") closeAccountInfoModal();
+    });
+  }
+
   document.getElementById("send-btn").addEventListener("click", () => sendMessage());
   const chatInputEl = document.getElementById("chat-input");
   chatInputEl.addEventListener("input", () => {
@@ -3207,6 +3257,118 @@ function renderFeedbackDrawer() {
     renderFeedbackDrawer();
     showToast("体验问卷已提交，感谢您的宝贵建议！");
   });
+}
+
+function toggleAccountPopover(open) {
+  const pop = document.getElementById("account-popover");
+  const btn = document.getElementById("account-menu-btn");
+  if (!pop) return;
+  const show = Boolean(open);
+  pop.classList.toggle("hidden", !show);
+  if (btn) btn.setAttribute("aria-expanded", show ? "true" : "false");
+  if (show) {
+    document.querySelectorAll("[data-set-theme]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.setTheme === state.theme);
+    });
+  }
+}
+
+function closeAccountInfoModal() {
+  const overlay = document.getElementById("account-info-modal-overlay");
+  if (overlay) overlay.classList.add("hidden");
+}
+
+function openAccountInfoModal(kind) {
+  toggleAccountPopover(false);
+  const overlay = document.getElementById("account-info-modal-overlay");
+  const titleEl = document.getElementById("acct-info-modal-title");
+  const subEl = document.getElementById("acct-info-modal-sub");
+  const bodyEl = document.getElementById("acct-info-modal-body");
+  if (!overlay || !bodyEl) return;
+
+  const store = state.snapshot?.store || {};
+  if (kind === "profile") {
+    titleEl.textContent = "商家账号与门店资料管理";
+    subEl.textContent = "多租户 SaaS 账号隔离 · 当前已认证入驻门店";
+    bodyEl.innerHTML = `
+      <div class="acct-kv-grid">
+        <div class="acct-kv-box"><span>入驻门店名称</span><strong>${escapeHtml(store.store_name || "春信轻食 FreshBowl")}</strong></div>
+        <div class="acct-kv-box"><span>所在分店 / 商圈</span><strong>${escapeHtml(store.branch_name || "上海杨浦店")}</strong></div>
+        <div class="acct-kv-box"><span>登录商户账号</span><strong>${escapeHtml(store.account_email || "store@chunxin-fresh.cn")}</strong></div>
+        <div class="acct-kv-box"><span>商户编号 / 套餐</span><strong>${escapeHtml(store.store_id || "FB-SH-001")} · 标准版</strong></div>
+        <div class="acct-kv-box"><span>主营业态</span><strong>${escapeHtml(store.category || "现制轻食沙拉 / 健康餐")}</strong></div>
+        <div class="acct-kv-box"><span>营业时间</span><strong>${escapeHtml(store.business_hours || "09:30 - 21:00")}</strong></div>
+      </div>
+      <div style="font-size:12px;color:var(--text-secondary);line-height:1.6;">
+        数据权限说明：当前账号仅可访问本门店直连抖音数据、自主上传的外部平台报表与后厨开盒台账；同品类大盘仅展示聚合脱敏分位，严守商户隐私边界。
+      </div>
+      <div style="display:flex;justify-content:flex-end;">
+        <button type="button" class="accent-btn" id="acct-modal-ok">完成</button>
+      </div>
+    `;
+    bodyEl.querySelector("#acct-modal-ok").addEventListener("click", closeAccountInfoModal);
+  } else if (kind === "switch") {
+    titleEl.textContent = "多门店接入与切换（多租户 SaaS）";
+    subEl.textContent = "「商家经营助手」支持任意餐饮与本地生活商家入驻";
+    bodyEl.innerHTML = `
+      <div class="acct-store-item active" style="margin-bottom:4px;">
+        <span class="acct-mini-avatar">春</span>
+        <div class="acct-store-item-info">
+          <strong>春信轻食 FreshBowl · 上海杨浦店</strong>
+          <span>演示主力案例门店 · 已直连抖音 + 预置 3 外卖平台表</span>
+        </div>
+        <span class="acct-check-badge">当前登录</span>
+      </div>
+      <div class="acct-kv-box" style="line-height:1.6;font-size:12px;color:var(--text-secondary);">
+        <strong>支持多行业小店入驻</strong>：无论是现制轻食、社区煎饼小摊还是连锁茶饮，新门店只需绑定主平台账号并上传自有账单，即可获得独立隔离的 AI 归因工作台与开盒品控台账。
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" class="secondary-btn" id="acct-modal-ok">保持当前演示门店</button>
+      </div>
+    `;
+    bodyEl.querySelector("#acct-modal-ok").addEventListener("click", closeAccountInfoModal);
+  } else if (kind === "about") {
+    titleEl.textContent = "关于「商家经营助手」";
+    subEl.textContent = "面向中小实体商家的可视化 AI 经营工作台 · v1.0";
+    bodyEl.innerHTML = `
+      <div class="rag-chunk-quote">
+        <strong>产品初心</strong>：灵感源自 2026 年 3 月常州寒风中手工排号的梅干菜饼夫妻小摊——许多小本生意用不起重软件，也不懂如何向纯聊天框 AI 提问。<br/><br/>
+        <strong>设计理念</strong>：我们选择「可视化经营平台 + AI 助理」双轮结合，让每一步归因有理有据、边查边教；当前演示账号「春信轻食（源自雪中春信）」为平台标准入驻商户案例。
+      </div>
+      <div class="acct-kv-grid">
+        <div class="acct-kv-box"><span>当前推理架构</span><strong>5 节点 Hybrid Agent</strong></div>
+        <div class="acct-kv-box"><span>默认大模型</span><strong>DeepSeek API（支持本地兜底）</strong></div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;">
+        <button type="button" class="accent-btn" id="acct-modal-ok">知道了</button>
+      </div>
+    `;
+    bodyEl.querySelector("#acct-modal-ok").addEventListener("click", closeAccountInfoModal);
+  } else {
+    titleEl.textContent = "登录「商家经营助手」";
+    subEl.textContent = "仿真多租户商家登录窗口 · 一键切回演示门店";
+    bodyEl.innerHTML = `
+      <div class="acct-kv-box">
+        <span>商户登录邮箱 / 手机号</span>
+        <input type="text" class="mac-input" style="width:100%;margin-top:4px;" value="store@chunxin-fresh.cn" readonly />
+      </div>
+      <div class="acct-kv-box">
+        <span>选择演示入驻门店</span>
+        <strong style="margin-top:3px;">春信轻食 FreshBowl · 上海杨浦店（FB-SH-001）</strong>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" class="secondary-btn" id="acct-modal-cancel">取消</button>
+        <button type="button" class="accent-btn" id="acct-modal-relogin">一键登录演示门店</button>
+      </div>
+    `;
+    bodyEl.querySelector("#acct-modal-cancel").addEventListener("click", closeAccountInfoModal);
+    bodyEl.querySelector("#acct-modal-relogin").addEventListener("click", () => {
+      closeAccountInfoModal();
+      showToast("已重新登录演示门店：春信轻食 · 上海杨浦店");
+    });
+  }
+
+  overlay.classList.remove("hidden");
 }
 
 window.addEventListener("DOMContentLoaded", async () => {

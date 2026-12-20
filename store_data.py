@@ -1,4 +1,4 @@
-"""Mutable in-memory store database and 3 preset scenarios for 青禾轻食 FreshBowl."""
+"""Mutable in-memory store database and 3 preset scenarios for 商家经营助手 (Demo Store: 春信轻食 FreshBowl)."""
 
 from copy import deepcopy
 from datetime import datetime
@@ -6,9 +6,12 @@ from typing import Any, Dict, List, Optional
 
 
 STORE_META: Dict[str, Any] = {
+    "platform_name": "商家经营助手",
     "store_id": "FB-SH-001",
-    "store_name": "青禾轻食 FreshBowl",
+    "store_name": "春信轻食 FreshBowl",
     "branch_name": "上海杨浦店",
+    "account_email": "store@chunxin-fresh.cn",
+    "plan_tier": "标准版入驻商户",
     "category": "现制轻食沙拉 / 健康餐",
     "business_hours": "09:30 - 21:00",
     "main_channels": [

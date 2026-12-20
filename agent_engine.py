@@ -289,7 +289,7 @@ def _synthesize_local_reply(
     """Crisp, executive, tailored diagnosis grounded strictly in live tool results (zero emoji)."""
     if slots.get("intent") == "out_of_scope":
         return (
-            "我是「青禾轻食 FreshBowl」的 AI 经营助手，目前专注于门店经营诊断、品控批次溯源、"
+            "我是「商家经营助手」AI 助理（当前服务门店：春信轻食 · 上海杨浦店），目前专注于门店经营诊断、品控批次溯源、"
             "评价分析以及自有投流与同品类大盘对标。\n\n你可以问我：**“近7天全渠道生意为什么变差了？”**"
         )
 
@@ -398,7 +398,7 @@ def _run_deepseek_reasoning_stream(
 ) -> Iterator[Tuple[str, Dict[str, Any]]]:
     """Run real DeepSeek Function Calling loop with 2-round clue branching, guards, and SSE events."""
     system_prompt = (
-        "你是「青禾轻食 FreshBowl」的 AI 经营助手。请用克制、干练、老板听得懂的语言总结结论，禁用 Emoji。\n"
+        "你是「商家经营助手」AI 助理，当前已登录的服务门店是「春信轻食 FreshBowl · 上海杨浦店」。请用克制、干练、老板听得懂的语言总结结论，禁用 Emoji。\n"
         "严格执行以下规则：\n"
         "1. 分层查数：Round 1 优先只查主线索工具；Round 2 根据线索按需补查（复购/周卡跌只查评价与品控，跳过营销大盘；新客/进店跌只查营销大盘，跳过品控；雨天置休微跌只查评价，并在正文明确劝阻「切勿因单日雨天波动盲目打折」）。\n"
         "2. 禁止编造与重试：严禁编造未返回的数字、差评或批次；遇到 error(503) 或 insufficient_data 立即停止重调，如实说明缺口。\n"
