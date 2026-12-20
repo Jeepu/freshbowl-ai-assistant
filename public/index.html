@@ -20,7 +20,7 @@
           <div class="brand-lockup">
             <span class="brand-mark" id="brand-icon-slot"></span>
             <span class="brand-name">青禾轻食 FreshBowl</span>
-            <span class="brand-branch">国贸写字楼店</span>
+            <span class="brand-branch">上海杨浦店</span>
           </div>
         </div>
 
@@ -133,14 +133,28 @@
               <div class="chat-pane">
                 <!-- Focus Mode Hero -->
                 <div class="focus-hero" id="focus-hero">
-                  <button class="pulse-glass-pill" id="hero-alert-pill">
-                    <span class="pulse-ring"></span>
-                    <span id="hero-alert-text">今日门店经营脉搏检测完毕 · 点击发起诊断</span>
-                  </button>
-                  <h1 class="hero-title">早安，主理人。想看哪块经营情况？</h1>
-                  <p class="hero-subtitle">
+                  <div class="hero-status-bar">
+                    <button class="weather-glass-pill" id="home-weather-widget" title="点击切换上海市杨浦区晴朗 / 强降雨演示态">
+                      <span class="weather-icon" id="home-weather-icon"></span>
+                      <span class="weather-loc" id="home-weather-loc">上海市杨浦区</span>
+                      <span class="weather-temp" id="home-weather-temp">18°C 多云</span>
+                      <span class="weather-sep">·</span>
+                      <span class="weather-note" id="home-weather-note">配送运力正常</span>
+                    </button>
+                    <button class="pulse-glass-pill" id="hero-alert-pill">
+                      <span class="pulse-ring"></span>
+                      <span id="hero-alert-text">今日门店经营脉搏检测完毕 · 点击发起诊断</span>
+                    </button>
+                  </div>
+                  <h1 class="hero-title" id="hero-title">早安，主理人。想看哪块经营情况？</h1>
+                  <p class="hero-subtitle" id="hero-subtitle">
                     已实时连接抖音门店漏斗、顾客口碑、品控台账与同品类脱敏大盘。<br />支持自主上传外部平台经营表并按线索分叉取数。
                   </p>
+                  <button class="todo-nudge-banner hidden" id="hero-todo-nudge" title="前往持续追踪查看基线对比">
+                    <span class="todo-nudge-dot"></span>
+                    <span id="hero-todo-nudge-text">主理人，你固定的经营改善 Todo 最近进展怎么样了？</span>
+                    <span class="todo-nudge-arrow">查看追踪 →</span>
+                  </button>
                 </div>
 
                 <!-- Messages Stream -->
@@ -326,6 +340,20 @@
         <button id="close-import-modal-btn" class="icon-close-btn" title="关闭">✕</button>
       </div>
       <div id="import-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Smart Procurement Restock Modal (4th Commercial Loop) -->
+  <div id="procurement-modal-overlay" class="modal-overlay hidden">
+    <div class="glass-modal procurement-modal" role="dialog" aria-modal="true" aria-labelledby="procurement-modal-title">
+      <div class="modal-head">
+        <div>
+          <h3 id="procurement-modal-title">原料耗尽 · AI 智能采买比价与一键补货</h3>
+          <p>基于门店历史开盒台账学习消耗周期，智能建议补货量并聚合冷链直供比价，助力单店降本增效。</p>
+        </div>
+        <button id="close-procurement-modal-btn" class="icon-close-btn" title="关闭">✕</button>
+      </div>
+      <div id="procurement-modal-body" class="modal-body"></div>
     </div>
   </div>
 

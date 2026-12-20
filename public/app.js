@@ -18,6 +18,8 @@ const ICONS = {
   check: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
   branch: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>`,
   star: `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
+  cloudSun: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="M20 12h2"/><path d="m19.07 4.93-1.41 1.41"/><path d="M15.947 12.65a4 4 0 0 0-5.925-4.128"/><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"/></svg>`,
+  cloudRain: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></svg>`,
 };
 
 const state = {
@@ -43,6 +45,7 @@ const state = {
     period: "7d_all",
   },
   aiLinkedViews: new Set(),
+  justMergedChannels: false,
   isSending: false,
 };
 
@@ -234,8 +237,60 @@ function syncChromeUI() {
 
   const f = snap.data.funnel;
   const revPct = pctDiff(f.revenue, f.prev_revenue);
+  const w = snap.data.weather_ops || {};
+  const isRainy = w.is_rainy !== undefined ? Boolean(w.is_rainy) : Boolean(w.had_rain_pause);
+  const city = w.city || "上海市杨浦区";
+  const tempC = w.temp_c ?? (isRainy ? 14 : 18);
+  const cond = w.condition || (isRainy ? "强降雨" : "多云");
+  const deliveryNote = w.delivery_note || (isRainy ? "雨天路滑 · 取餐时效偏慢" : "配送运力正常");
+
+  const weatherBtn = document.getElementById("home-weather-widget");
+  if (weatherBtn) {
+    weatherBtn.classList.toggle("rainy", isRainy);
+    const wIcon = document.getElementById("home-weather-icon");
+    const wLoc = document.getElementById("home-weather-loc");
+    const wTemp = document.getElementById("home-weather-temp");
+    const wNote = document.getElementById("home-weather-note");
+    if (wIcon) wIcon.innerHTML = isRainy ? ICONS.cloudRain : ICONS.cloudSun;
+    if (wLoc) wLoc.textContent = city;
+    if (wTemp) wTemp.textContent = `${tempC}°C ${cond}`;
+    if (wNote) wNote.textContent = deliveryNote;
+  }
+
+  const hour = new Date().getHours();
+  const timeGreeting = hour < 11 ? "早安" : hour < 14 ? "午安" : hour < 19 ? "下午好" : "晚上好";
+  const heroTitle = document.getElementById("hero-title");
+  const heroSubtitle = document.getElementById("hero-subtitle");
+  const todoNudge = document.getElementById("hero-todo-nudge");
+  const todoNudgeText = document.getElementById("hero-todo-nudge-text");
+
+  if (heroTitle && heroSubtitle) {
+    if (isRainy) {
+      heroTitle.textContent = `${timeGreeting}，主理人。今天雨天路滑，出门注意安全`;
+      heroSubtitle.innerHTML = `${escapeHtml(city)}今日 <strong>${tempC}°C ${escapeHtml(cond)}</strong>，雨天骑手取餐时效变慢可能短时影响外卖订单。<br />建议先观察单日运力波动，切勿盲目打折或更换菜品。`;
+    } else if (todoCount > 0) {
+      const firstTodoTitle = snap.todos[0]?.title || "门店经营改善";
+      heroTitle.textContent = `${timeGreeting}，主理人。你固定的 Todo 最近完成得怎么样了？`;
+      heroSubtitle.innerHTML = `当前有 <strong>${todoCount} 项</strong>经营改善正在持续追踪（如「${escapeHtml(firstTodoTitle)}」），<br />点击下方追踪卡片可实时对比「固定基线 vs 最新门店数据」。`;
+    } else {
+      heroTitle.textContent = `${timeGreeting}，主理人。想看哪块经营情况？`;
+      heroSubtitle.innerHTML = `已实时连接抖音门店漏斗、顾客口碑、品控台账与同品类脱敏大盘。<br />支持自主上传外部平台经营表并按线索分叉取数。`;
+    }
+  }
+
+  if (todoNudge && todoNudgeText) {
+    if (todoCount > 0 && isRainy) {
+      todoNudgeText.textContent = `顺便提醒：你固定的 ${todoCount} 项经营改善 Todo 最近完成得怎么样了？`;
+      todoNudge.classList.remove("hidden");
+    } else {
+      todoNudge.classList.add("hidden");
+    }
+  }
+
   const heroAlert = document.getElementById("hero-alert-text");
-  if (revPct <= -10) {
+  if (isRainy && revPct > -10) {
+    heroAlert.textContent = `雨天局部波动提醒（近7天 ${revPct >= 0 ? "+" : ""}${revPct}%）· 点击查看抗误判体检`;
+  } else if (revPct <= -10) {
     heroAlert.textContent = `近7天营收波动 ${revPct}% · 检测到异常信号，点击发起排查`;
   } else {
     heroAlert.textContent = `门店经营总体平稳（${revPct >= 0 ? "+" : ""}${revPct}%）· 点击发起今日体检`;
@@ -1375,15 +1430,24 @@ function renderIngredientsPage() {
       const cls = b.status === "expired" ? "red" : b.status === "expiring" ? "amber" : "green";
       const txt = b.status === "expired" ? `已超时 ${Math.abs(b.remaining_hours)}h` : b.status === "expiring" ? `临期 ${b.remaining_hours}h` : `新鲜 ${b.remaining_hours}h`;
       const waste = Number(b.estimated_waste_cost || 0);
+      const restock = b.restock_order || null;
+      const restockBadge = restock
+        ? `<br/><span class="restock-ordered-tag">已补货 ${restock.boxes}箱 · ${escapeHtml(restock.eta)}</span>`
+        : "";
       return `
         <tr class="${b.status !== "normal" ? "row-alert" : ""}">
           <td><strong>${escapeHtml(b.name)}</strong><br/><span style="color:var(--text-muted);font-size:11.5px;">${escapeHtml(b.batch_id)}</span></td>
           <td><strong>${escapeHtml(b.supplier || "未登记供应商")}</strong><br/><span style="color:var(--text-muted);font-size:11.5px;">${escapeHtml(b.storage_zone || "冷藏区")}</span></td>
           <td>${escapeHtml(b.opened_at)}<br/><span style="color:var(--text-muted);font-size:11.5px;">${escapeHtml(b.opened_by || "早班员工")}</span></td>
           <td>${b.shelf_life_hours} 小时</td>
-          <td><span class="tag-pill ${cls}">${txt}</span></td>
+          <td><span class="tag-pill ${cls}">${txt}</span>${restockBadge}</td>
           <td>${escapeHtml((b.linked_skus || []).join("、"))}${waste > 0 ? `<br/><span style="color:var(--red);font-size:11px;">预估报损 ¥${waste}</span>` : ""}</td>
-          <td><button class="secondary-btn manual-replace-btn" data-bid="${escapeHtml(b.batch_id)}">换新开盒</button></td>
+          <td>
+            <div class="ing-action-group">
+              <button class="secondary-btn manual-replace-btn" data-bid="${escapeHtml(b.batch_id)}">换新开盒</button>
+              <button class="restock-btn manual-restock-btn" data-bid="${escapeHtml(b.batch_id)}" title="标记当前批次耗尽并打开 AI 智能采买比价">耗尽补货</button>
+            </div>
+          </td>
         </tr>
       `;
     })
@@ -1473,6 +1537,193 @@ function renderIngredientsPage() {
       showToast("已更换新批次并重置效期");
     });
   });
+
+  document.querySelectorAll(".manual-restock-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      openProcurementModal(btn.dataset.bid);
+    });
+  });
+}
+
+function buildProcurementOptions(batch) {
+  const name = batch.name || "核心生鲜原料";
+  const baseSupplier = batch.supplier || "绿源冷链农批";
+  let cycleDays = 2.5;
+  let recBoxes = 2;
+  let basePrice = 136;
+  if (/牛油果/.test(name)) {
+    cycleDays = 2.2;
+    recBoxes = 2;
+    basePrice = 148;
+  } else if (/鸡胸/.test(name)) {
+    cycleDays = 2.0;
+    recBoxes = 3;
+    basePrice = 118;
+  } else if (/三文鱼/.test(name)) {
+    cycleDays = 1.8;
+    recBoxes = 2;
+    basePrice = 245;
+  } else if (/羽衣甘蓝|橙/.test(name)) {
+    cycleDays = 3.0;
+    recBoxes = 2;
+    basePrice = 76;
+  }
+  const sponsoredPrice = Math.round(basePrice * 0.92);
+  const marketPrice = Math.round(basePrice * 1.04);
+  return {
+    cycleDays,
+    recBoxes,
+    quotes: [
+      {
+        id: "sponsored",
+        supplier: `沪鲜直采 · 品牌冷链精选`,
+        unitPrice: sponsoredPrice,
+        eta: "明早 06:30 冷链直达",
+        freshness: "4.95 分 · 坏果包赔",
+        spec: "5kg/箱 · 0-4℃ 锁鲜直发",
+        isSponsored: true,
+        tagText: "平台优选推荐位",
+      },
+      {
+        id: "current",
+        supplier: baseSupplier,
+        unitPrice: basePrice,
+        eta: "明早 07:30 常规配送",
+        freshness: "4.65 分 · 原合作供货商",
+        spec: "5kg/箱 · 历史常购规格",
+        isSponsored: false,
+        tagText: "原直供商",
+      },
+      {
+        id: "wholesale",
+        supplier: "江杨农批同城集配",
+        unitPrice: marketPrice,
+        eta: "明日 09:00 城配车队",
+        freshness: "4.50 分 · 起订门槛低",
+        spec: "5kg/箱 · 现货直出",
+        isSponsored: false,
+        tagText: "同城比价",
+      },
+    ],
+  };
+}
+
+function openProcurementModal(batchId) {
+  const list = state.snapshot?.data?.ingredients || [];
+  const batch = list.find((b) => b.batch_id === batchId);
+  if (!batch) return;
+
+  const overlay = document.getElementById("procurement-modal-overlay");
+  const body = document.getElementById("procurement-modal-body");
+  const model = buildProcurementOptions(batch);
+  let selectedId = "sponsored";
+  let qty = model.recBoxes;
+
+  const renderModal = () => {
+    const picked = model.quotes.find((q) => q.id === selectedId) || model.quotes[0];
+    const totalCost = Math.round(picked.unitPrice * qty * 10) / 10;
+    const savedVsCurrent = Math.max(0, Math.round((model.quotes[1].unitPrice - picked.unitPrice) * qty));
+
+    body.innerHTML = `
+      <div class="proc-cycle-card">
+        <div class="proc-cycle-title">AI 周期消耗预测 · ${escapeHtml(batch.name)}（${escapeHtml(batch.batch_id)}）</div>
+        <div class="proc-cycle-desc">
+          系统通过近 4 周开盒台账学习到：本店该品类平均每 <strong>${model.cycleDays} 天</strong>消耗 1 批；结合未来 48 小时午市备餐峰值，推荐本次补货 <strong>${model.recBoxes} 箱</strong>，防断货且避免二次报损。
+        </div>
+      </div>
+
+      <div class="proc-qty-row">
+        <span><strong>补货数量</strong>（关联菜品：${escapeHtml((batch.linked_skus || []).join("、"))}）</span>
+        <div class="qty-stepper">
+          <button type="button" class="qty-step-btn" id="proc-qty-minus">−</button>
+          <strong id="proc-qty-val">${qty} 箱</strong>
+          <button type="button" class="qty-step-btn" id="proc-qty-plus">+</button>
+        </div>
+      </div>
+
+      <div class="proc-supplier-list">
+        ${model.quotes
+          .map(
+            (q) => `
+          <div class="proc-supplier-card ${q.id === selectedId ? "selected" : ""}" data-qid="${q.id}">
+            <div class="proc-supplier-meta">
+              <div class="proc-supplier-head">
+                <span>${escapeHtml(q.supplier)}</span>
+                ${
+                  q.isSponsored
+                    ? `<span class="proc-sponsored-tag">${escapeHtml(q.tagText)}</span>`
+                    : `<span class="tag-pill blue">${escapeHtml(q.tagText)}</span>`
+                }
+              </div>
+              <div class="proc-supplier-sub">${escapeHtml(q.eta)} · ${escapeHtml(q.freshness)} · ${escapeHtml(q.spec)}</div>
+            </div>
+            <div class="proc-price-col">
+              <div class="proc-price-main">¥${q.unitPrice}</div>
+              <div class="proc-price-sub">每箱含冷链</div>
+            </div>
+          </div>
+        `
+          )
+          .join("")}
+      </div>
+
+      <div class="proc-footer">
+        <div>
+          <div style="font-size:12px;color:var(--text-secondary);">预计进货总额（${qty} 箱 × ¥${picked.unitPrice}）</div>
+          <div style="font-size:17px;font-weight:700;color:var(--text-primary);">
+            ¥${totalCost.toLocaleString()}
+            ${savedVsCurrent > 0 ? `<span style="font-size:11.5px;color:var(--accent);font-weight:600;margin-left:6px;">比原直供省 ¥${savedVsCurrent}</span>` : ""}
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="secondary-btn" id="proc-cancel-btn">暂不下单</button>
+          <button type="button" class="accent-btn" id="proc-confirm-btn">一键下单进货</button>
+        </div>
+      </div>
+    `;
+
+    body.querySelector("#proc-qty-minus").addEventListener("click", () => {
+      if (qty > 1) {
+        qty -= 1;
+        renderModal();
+      }
+    });
+    body.querySelector("#proc-qty-plus").addEventListener("click", () => {
+      if (qty < 10) {
+        qty += 1;
+        renderModal();
+      }
+    });
+    body.querySelectorAll(".proc-supplier-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        selectedId = card.dataset.qid;
+        renderModal();
+      });
+    });
+    body.querySelector("#proc-cancel-btn").addEventListener("click", closeProcurementModal);
+    body.querySelector("#proc-confirm-btn").addEventListener("click", async () => {
+      state.snapshot = await apiPost("/api/ingredient/reorder", {
+        batch_id: batch.batch_id,
+        supplier_name: picked.supplier,
+        boxes: qty,
+        unit_price: picked.unitPrice,
+        eta: picked.eta,
+        is_sponsored: picked.isSponsored,
+      });
+      closeProcurementModal();
+      syncChromeUI();
+      renderIngredientsPage();
+      showToast(`已向「${picked.supplier}」一键下单补货 ${qty} 箱（¥${totalCost}），${picked.eta}`);
+    });
+  };
+
+  renderModal();
+  overlay.classList.remove("hidden");
+}
+
+function closeProcurementModal() {
+  const overlay = document.getElementById("procurement-modal-overlay");
+  if (overlay) overlay.classList.add("hidden");
 }
 
 function openImportModal(defaultPlatform) {
@@ -1708,12 +1959,12 @@ function renderFunnelReviewsPage() {
     </div>
 
     <div class="kpi-grid cols-6" style="margin-bottom:16px;">
-      <div class="kpi-box"><div class="kpi-label">7日总营收</div><div class="kpi-val">¥${f.revenue.toLocaleString()}</div><div class="kpi-delta ${revPct <= -10 ? "down" : "flat"}">环比 ${revPct}%</div></div>
-      <div class="kpi-box"><div class="kpi-label">估算净毛利</div><div class="kpi-val">¥${(f.net_profit || 0).toLocaleString()}</div><div class="kpi-delta ${netPct <= -15 ? "down" : "flat"}">毛利率 ${f.gross_margin_pct}% (${netPct}%)</div></div>
-      <div class="kpi-box"><div class="kpi-label">新客首单</div><div class="kpi-val">${f.new_customer_orders} 单</div><div class="kpi-delta ${newPct <= -15 ? "down" : "flat"}">环比 ${newPct}%</div></div>
-      <div class="kpi-box"><div class="kpi-label">老客复购率</div><div class="kpi-val">${f.repeat_rate}%</div><div class="kpi-delta ${repPp <= -8 ? "down" : "flat"}">${repPp >= 0 ? "+" : ""}${repPp}pp</div></div>
-      <div class="kpi-box"><div class="kpi-label">周卡/月卡续费</div><div class="kpi-val">${f.pass_renewal_rate}%</div><div class="kpi-delta ${passPp <= -10 ? "down" : "flat"}">${passPp >= 0 ? "+" : ""}${passPp}pp</div></div>
-      <div class="kpi-box"><div class="kpi-label">综合评分</div><div class="kpi-val">${r.rating} 分</div><div class="kpi-delta ${r.negative_count >= 5 ? "down" : "flat"}">近7天差评 ${r.negative_count} 条</div></div>
+      <div class="kpi-box ${state.justMergedChannels ? "kpi-pulse-flash" : ""}"><div class="kpi-label">7日总营收</div><div class="kpi-val">¥${f.revenue.toLocaleString()}</div><div class="kpi-delta ${revPct <= -10 ? "down" : "flat"}">环比 ${revPct}%</div></div>
+      <div class="kpi-box ${state.justMergedChannels ? "kpi-pulse-flash" : ""}"><div class="kpi-label">估算净毛利</div><div class="kpi-val">¥${(f.net_profit || 0).toLocaleString()}</div><div class="kpi-delta ${netPct <= -15 ? "down" : "flat"}">毛利率 ${f.gross_margin_pct}% (${netPct}%)</div></div>
+      <div class="kpi-box ${state.justMergedChannels ? "kpi-pulse-flash" : ""}"><div class="kpi-label">新客首单</div><div class="kpi-val">${f.new_customer_orders} 单</div><div class="kpi-delta ${newPct <= -15 ? "down" : "flat"}">环比 ${newPct}%</div></div>
+      <div class="kpi-box ${state.justMergedChannels ? "kpi-pulse-flash" : ""}"><div class="kpi-label">老客复购率</div><div class="kpi-val">${f.repeat_rate}%</div><div class="kpi-delta ${repPp <= -8 ? "down" : "flat"}">${repPp >= 0 ? "+" : ""}${repPp}pp</div></div>
+      <div class="kpi-box ${state.justMergedChannels ? "kpi-pulse-flash" : ""}"><div class="kpi-label">周卡/月卡续费</div><div class="kpi-val">${f.pass_renewal_rate}%</div><div class="kpi-delta ${passPp <= -10 ? "down" : "flat"}">${passPp >= 0 ? "+" : ""}${passPp}pp</div></div>
+      <div class="kpi-box ${state.justMergedChannels ? "kpi-pulse-flash" : ""}"><div class="kpi-label">综合评分</div><div class="kpi-val">${r.rating} 分</div><div class="kpi-delta ${r.negative_count >= 5 ? "down" : "flat"}">近7天差评 ${r.negative_count} 条</div></div>
     </div>
 
     <div class="grid-2" style="margin-bottom:16px;">
@@ -1771,8 +2022,12 @@ function renderFunnelReviewsPage() {
         platform: plat,
         enabled: cb.checked,
       });
+      state.justMergedChannels = true;
       syncChromeUI();
       renderFunnelReviewsPage();
+      setTimeout(() => {
+        state.justMergedChannels = false;
+      }, 1000);
       checkStaleBanner();
       const label = { meituan: "美团外卖", eleme: "饿了么", jd: "京东外卖" }[plat] || plat;
       showToast(cb.checked ? `已将「${label}」数据合并至当前经营视图` : `已取消合并「${label}」，还原为当前勾选口径`);
@@ -2463,12 +2718,54 @@ function bindEvents() {
     sendMessage("近7天全渠道生意为什么变差了？帮我排查一下");
   });
 
+  const weatherWidget = document.getElementById("home-weather-widget");
+  if (weatherWidget) {
+    weatherWidget.addEventListener("click", async () => {
+      const wCur = state.snapshot?.data?.weather_ops || {};
+      const curRain = wCur.is_rainy !== undefined ? Boolean(wCur.is_rainy) : Boolean(wCur.had_rain_pause);
+      const nextRain = !curRain;
+      state.snapshot = await apiPost("/api/data", {
+        weather_ops: nextRain
+          ? {
+              city: "上海市杨浦区",
+              temp_c: 14,
+              condition: "强降雨",
+              is_rainy: true,
+              delivery_note: "雨天路滑 · 取餐时效偏慢",
+            }
+          : {
+              city: "上海市杨浦区",
+              temp_c: 18,
+              condition: "多云",
+              is_rainy: false,
+              delivery_note: "配送运力正常",
+            },
+      });
+      syncChromeUI();
+      showToast(nextRain ? "已切换上海市杨浦区天气演示态：14°C 强降雨" : "已切换上海市杨浦区天气演示态：18°C 多云");
+    });
+  }
+
+  const todoNudgeBtn = document.getElementById("hero-todo-nudge");
+  if (todoNudgeBtn) {
+    todoNudgeBtn.addEventListener("click", () => switchView("todos"));
+  }
+
   const closeImpBtn = document.getElementById("close-import-modal-btn");
   if (closeImpBtn) closeImpBtn.addEventListener("click", closeImportModal);
   const impOverlay = document.getElementById("import-modal-overlay");
   if (impOverlay) {
     impOverlay.addEventListener("click", (e) => {
       if (e.target.id === "import-modal-overlay") closeImportModal();
+    });
+  }
+
+  const closeProcBtn = document.getElementById("close-procurement-modal-btn");
+  if (closeProcBtn) closeProcBtn.addEventListener("click", closeProcurementModal);
+  const procOverlay = document.getElementById("procurement-modal-overlay");
+  if (procOverlay) {
+    procOverlay.addEventListener("click", (e) => {
+      if (e.target.id === "procurement-modal-overlay") closeProcurementModal();
     });
   }
 

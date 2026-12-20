@@ -6,9 +6,9 @@ from typing import Any, Dict, List, Optional
 
 
 STORE_META: Dict[str, Any] = {
-    "store_id": "FB-BJ-001",
+    "store_id": "FB-SH-001",
     "store_name": "青禾轻食 FreshBowl",
-    "branch_name": "国贸写字楼店",
+    "branch_name": "上海杨浦店",
     "category": "现制轻食沙拉 / 健康餐",
     "business_hours": "09:30 - 21:00",
     "main_channels": [
@@ -149,7 +149,7 @@ def _build_market_benchmark(mode: str) -> Dict[str, Any]:
             "sample_pool_size": 18,
             "overall_percentile_label": "第 14 / 18 位（后 22%）",
             "headline_summary": (
-                "国贸 500m 轻食大盘主力套餐中位价已下探至 ¥32.5（P25 下探 ¥29.9），64% 同类样本推出低价引流套餐；"
+                "杨浦 500m 轻食大盘主力套餐中位价已下探至 ¥32.5（P25 下探 ¥29.9），64% 同类样本推出低价引流套餐；"
                 "本店新客环比分位跌至第 17/18 位（后 6%），而老客复购仍稳居前 33%。"
             ),
             "default_slice": default_slice,
@@ -173,7 +173,7 @@ def _build_market_benchmark(mode: str) -> Dict[str, Any]:
             "overall_rank": 3,
             "sample_pool_size": 18,
             "overall_percentile_label": "第 3 / 18 位（Top 17%）",
-            "headline_summary": "国贸 500m 轻食大盘价格与投放效率平稳（中位价 ¥38.0 / P25 ¥35.0），本店综合分位稳居第 3/18 位（Top 17%）。",
+            "headline_summary": "杨浦 500m 轻食大盘价格与投放效率平稳（中位价 ¥38.0 / P25 ¥35.0），本店综合分位稳居第 3/18 位（Top 17%）。",
             "default_slice": default_slice,
             "metrics": [
                 {"key": "exposure_visit_rate", "label": "曝光 → 进店率", "unit": "%", "higher_better": True, "store_val": 14.5, "avg": 14.0, "median": 14.1, "top20": 17.5, "rank": 4, "pool_size": 18, "percentile_text": "Top 22% 领先", "status": "healthy"},
@@ -195,7 +195,7 @@ def _build_market_benchmark(mode: str) -> Dict[str, Any]:
         "sample_pool_size": 18,
         "overall_percentile_label": "第 12 / 18 位（中游偏下）",
         "headline_summary": (
-            "国贸 500m 轻食大盘价格平稳（中位价 ¥38.0 / P25 ¥35.0），本店曝光进店（14.2%）与投流 CTR（3.8%）处于前 40%，"
+            "杨浦 500m 轻食大盘价格平稳（中位价 ¥38.0 / P25 ¥35.0），本店曝光进店（14.2%）与投流 CTR（3.8%）处于前 40%，"
             "仅老客复购滑落至第 15/18 位（后 17%），说明瓶颈在内部品控与口碑留存。"
         ),
         "default_slice": default_slice,
@@ -514,9 +514,9 @@ def _build_scenarios() -> Dict[str, Dict[str, Any]]:
             "prev_kol_orders": 65,
             "festival_note": "本周无重大节假日或特殊大促节点",
             "campaigns": [
-                {"name": "国贸午市白领·三文鱼轻食碗拉新", "channel": "巨量本地推", "daily_budget": 200, "spend_7d": 1360, "ctr": 4.1, "gmv_roi": 2.85, "net_roi": 1.68, "creative_age_days": 8, "status": "投放健康"},
+                {"name": "杨浦午市白领·三文鱼轻食碗拉新", "channel": "巨量本地推", "daily_budget": 200, "spend_7d": 1360, "ctr": 4.1, "gmv_roi": 2.85, "net_roi": 1.68, "creative_age_days": 8, "status": "投放健康"},
                 {"name": "写字楼周卡·老客唤醒复购计划", "channel": "千川短视频", "daily_budget": 120, "spend_7d": 840, "ctr": 3.5, "gmv_roi": 2.48, "net_roi": 1.42, "creative_age_days": 11, "status": "正常投放"},
-                {"name": "CBD 晚市减脂热碗随心团计划", "channel": "抖音随心团", "daily_budget": 90, "spend_7d": 600, "ctr": 3.6, "gmv_roi": 2.42, "net_roi": 1.38, "creative_age_days": 6, "status": "正常投放"},
+                {"name": "五角场晚市减脂热碗随心团计划", "channel": "抖音随心团", "daily_budget": 90, "spend_7d": 600, "ctr": 3.6, "gmv_roi": 2.42, "net_roi": 1.38, "creative_age_days": 6, "status": "正常投放"},
             ],
             "coupons": [
                 {"name": "写字楼新人满35减5", "issued": 210, "redeemed": 68, "redemption_rate": 32.4, "threshold": "满35可用"},
@@ -524,14 +524,19 @@ def _build_scenarios() -> Dict[str, Dict[str, Any]]:
                 {"name": "午市双人拼单满70减10", "issued": 95, "redeemed": 28, "redemption_rate": 29.5, "threshold": "11:00-13:30可用"},
             ],
             "kols": [
-                {"name": "@CBD干饭搭子", "tier": "腰部探店(12万粉)", "fee": 400, "orders": 28, "gmv": 1148, "status": "ROI稳健"},
-                {"name": "@国贸减脂日记", "tier": "本地KOC(3.8万粉)", "fee": 0, "orders": 21, "gmv": 819, "status": "置换合作"},
-                {"name": "@朝阳打工人食堂", "tier": "本地KOC(4.5万粉)", "fee": 200, "orders": 13, "gmv": 520, "status": "平稳"},
+                {"name": "@创智干饭搭子", "tier": "腰部探店(12万粉)", "fee": 400, "orders": 28, "gmv": 1148, "status": "ROI稳健"},
+                {"name": "@杨浦减脂日记", "tier": "本地KOC(3.8万粉)", "fee": 0, "orders": 21, "gmv": 819, "status": "置换合作"},
+                {"name": "@五角场打工人食堂", "tier": "本地KOC(4.5万粉)", "fee": 200, "orders": 13, "gmv": 520, "status": "平稳"},
             ],
         },
         "market_benchmark": _build_market_benchmark("scenario_a"),
         "weather_ops": {
-            "summary": "近7天晴到多云，午晚高峰运力稳定，无临时置休记录。",
+            "city": "上海市杨浦区",
+            "temp_c": 18,
+            "condition": "多云",
+            "is_rainy": False,
+            "delivery_note": "配送运力正常",
+            "summary": "近7天上海市杨浦区晴到多云，午晚高峰运力稳定，无临时置休记录。",
             "had_rain_pause": False,
             "pause_minutes": 0,
             "affected_window": "",
@@ -731,13 +736,18 @@ def _build_scenarios() -> Dict[str, Dict[str, Any]]:
                 {"name": "午市双人拼单满70减10", "issued": 80, "redeemed": 10, "redemption_rate": 12.5, "threshold": "11:00-13:30可用"},
             ],
             "kols": [
-                {"name": "@CBD干饭搭子", "tier": "腰部探店(12万粉)", "fee": 400, "orders": 11, "gmv": 429, "status": "本周未续投新视频"},
-                {"name": "@国贸减脂日记", "tier": "本地KOC(3.8万粉)", "fee": 0, "orders": 8, "gmv": 312, "status": "自然长尾"},
+                {"name": "@创智干饭搭子", "tier": "腰部探店(12万粉)", "fee": 400, "orders": 11, "gmv": 429, "status": "本周未续投新视频"},
+                {"name": "@杨浦减脂日记", "tier": "本地KOC(3.8万粉)", "fee": 0, "orders": 8, "gmv": 312, "status": "自然长尾"},
             ],
         },
         "market_benchmark": _build_market_benchmark("scenario_b"),
         "weather_ops": {
-            "summary": "近7天晴朗，配送运力充沛，无临时置休。",
+            "city": "上海市杨浦区",
+            "temp_c": 19,
+            "condition": "晴朗",
+            "is_rainy": False,
+            "delivery_note": "配送运力充沛",
+            "summary": "近7天上海市杨浦区晴朗，配送运力充沛，无临时置休。",
             "had_rain_pause": False,
             "pause_minutes": 0,
             "affected_window": "",
@@ -927,22 +937,27 @@ def _build_scenarios() -> Dict[str, Dict[str, Any]]:
             "prev_kol_orders": 65,
             "festival_note": "投流健康稳定",
             "campaigns": [
-                {"name": "国贸午市白领·三文鱼轻食碗拉新", "channel": "巨量本地推", "daily_budget": 200, "spend_7d": 1350, "ctr": 4.3, "gmv_roi": 2.95, "net_roi": 1.82, "creative_age_days": 6, "status": "投放健康"},
+                {"name": "杨浦午市白领·三文鱼轻食碗拉新", "channel": "巨量本地推", "daily_budget": 200, "spend_7d": 1350, "ctr": 4.3, "gmv_roi": 2.95, "net_roi": 1.82, "creative_age_days": 6, "status": "投放健康"},
                 {"name": "写字楼周卡·老客唤醒复购计划", "channel": "千川短视频", "daily_budget": 120, "spend_7d": 820, "ctr": 3.8, "gmv_roi": 2.65, "net_roi": 1.62, "creative_age_days": 9, "status": "投放健康"},
-                {"name": "随心团·CBD 晚市减脂热碗计划", "channel": "抖音随心团", "daily_budget": 90, "spend_7d": 590, "ctr": 3.7, "gmv_roi": 2.60, "net_roi": 1.58, "creative_age_days": 5, "status": "投放健康"},
+                {"name": "随心团·五角场晚市减脂热碗计划", "channel": "抖音随心团", "daily_budget": 90, "spend_7d": 590, "ctr": 3.7, "gmv_roi": 2.60, "net_roi": 1.58, "creative_age_days": 5, "status": "投放健康"},
             ],
             "coupons": [
                 {"name": "写字楼新人满35减5", "issued": 215, "redeemed": 70, "redemption_rate": 32.6, "threshold": "满35可用"},
                 {"name": "周卡老客加购果昔立减4元", "issued": 125, "redeemed": 39, "redemption_rate": 31.2, "threshold": "仅限搭配主食碗"},
             ],
             "kols": [
-                {"name": "@CBD干饭搭子", "tier": "腰部探店(12万粉)", "fee": 400, "orders": 29, "gmv": 1189, "status": "ROI稳健"},
-                {"name": "@国贸减脂日记", "tier": "本地KOC(3.8万粉)", "fee": 0, "orders": 22, "gmv": 858, "status": "置换合作"},
+                {"name": "@创智干饭搭子", "tier": "腰部探店(12万粉)", "fee": 400, "orders": 29, "gmv": 1189, "status": "ROI稳健"},
+                {"name": "@杨浦减脂日记", "tier": "本地KOC(3.8万粉)", "fee": 0, "orders": 22, "gmv": 858, "status": "置换合作"},
             ],
         },
         "market_benchmark": _build_market_benchmark("scenario_c"),
         "weather_ops": {
-            "summary": "11-28 午市 11:30-13:30 局部强降雨，外卖平台运力紧张，店铺为防超单自动开启置休35分钟，导致该时段外卖单量短时下降24%（当日大盘 -15.4%，次日 11-29 已迅速回稳）。",
+            "city": "上海市杨浦区",
+            "temp_c": 14,
+            "condition": "强降雨",
+            "is_rainy": True,
+            "delivery_note": "雨天路滑 · 取餐时效偏慢",
+            "summary": "11-28 上海市杨浦区午市 11:30-13:30 局部强降雨，外卖平台运力紧张，店铺为防超单自动开启置休35分钟，导致该时段外卖单量短时下降24%（当日大盘 -15.4%，次日 11-29 已迅速回稳）。",
             "had_rain_pause": True,
             "pause_minutes": 35,
             "affected_window": "11-28 11:30-13:30 午高峰",
@@ -1091,9 +1106,9 @@ class StoreDatabase:
             bench["p25_bundle_price"] = 29.9 if active else 35.0
             bench["low_price_bundle_share_pct"] = 64 if active else 18
             bench["headline_summary"] = (
-                "国贸 500m 轻食大盘主力套餐中位价下探至 ¥32.5（P25 ¥29.9），64% 同类样本推出低价引流套餐，新客价格带分流加剧。"
+                "杨浦 500m 轻食大盘主力套餐中位价下探至 ¥32.5（P25 ¥29.9），64% 同类样本推出低价引流套餐，新客价格带分流加剧。"
                 if active
-                else "国贸 500m 轻食大盘价格平稳（中位价 ¥38.0 / P25 ¥35.0），暂无低价内卷压力。"
+                else "杨浦 500m 轻食大盘价格平稳（中位价 ¥38.0 / P25 ¥35.0），暂无低价内卷压力。"
             )
             for row in bench.get("metrics", []):
                 if row.get("key") == "bundle_price":
@@ -1142,8 +1157,47 @@ class StoreDatabase:
                 item["opened_at"] = "刚刚 · 已更换新批次"
                 item["remaining_hours"] = float(item["shelf_life_hours"])
                 item["estimated_waste_cost"] = 0
+                item.pop("restock_order", None)
                 _recompute_ingredient_status(item)
                 break
+        self.data_version += 1
+        return self.get_snapshot()
+
+    def reorder_ingredient_batch(
+        self,
+        batch_id: str,
+        supplier_name: str,
+        boxes: int = 2,
+        unit_price: float = 128.0,
+        eta: str = "明早 06:30 冷链直达",
+        is_sponsored: bool = False,
+    ) -> Dict[str, Any]:
+        """Mark ingredient batch depleted and record a smart-procurement restock order."""
+        qty = max(1, min(20, int(boxes or 1)))
+        price = round(float(unit_price or 128.0), 1)
+        total = round(qty * price, 1)
+        target_name = batch_id
+        for item in self.data["ingredients"]:
+            if item["batch_id"] == batch_id:
+                target_name = item["name"]
+                item["restock_order"] = {
+                    "supplier": str(supplier_name or item.get("supplier") or "优选冷链直供"),
+                    "boxes": qty,
+                    "unit_price": price,
+                    "total_cost": total,
+                    "eta": str(eta or "明早 06:30 冷链直达"),
+                    "is_sponsored": bool(is_sponsored),
+                    "ordered_at": datetime.now().strftime("%H:%M:%S"),
+                }
+                break
+        self.executed_actions.append(
+            {
+                "id": f"RESTOCK-{batch_id}-{int(datetime.now().timestamp()) % 10000}",
+                "action_type": "smart_restock_order",
+                "title": f"智能采买补货：{target_name} × {qty}箱（{supplier_name} · ¥{total}）",
+                "executed_at": datetime.now().strftime("%H:%M:%S"),
+            }
+        )
         self.data_version += 1
         return self.get_snapshot()
 

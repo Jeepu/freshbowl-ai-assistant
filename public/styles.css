@@ -1977,4 +1977,290 @@ body {
   color: var(--accent);
 }
 
+/* Hero Weather Widget + Dynamic Status Bar + Todo Nudge */
+.hero-status-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.hero-status-bar .pulse-glass-pill {
+  margin-bottom: 0;
+}
+.weather-glass-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 13px;
+  border-radius: 99px;
+  background: var(--glass-card);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-card), var(--specular-top);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+.weather-glass-pill:hover {
+  background: var(--glass-card-strong);
+  border-color: var(--accent-border);
+}
+.weather-glass-pill .weather-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+}
+.weather-glass-pill .weather-temp {
+  font-weight: 650;
+  color: var(--text-primary);
+}
+.weather-glass-pill .weather-sep {
+  color: var(--text-muted);
+}
+.weather-glass-pill .weather-note {
+  color: var(--text-secondary);
+  font-size: 11.5px;
+}
+.weather-glass-pill.rainy {
+  background: var(--blue-soft);
+  border-color: var(--blue-border);
+  color: var(--blue);
+}
+.weather-glass-pill.rainy .weather-icon,
+.weather-glass-pill.rainy .weather-temp,
+.weather-glass-pill.rainy .weather-note {
+  color: var(--blue);
+}
+.weather-glass-pill.rainy:hover {
+  border-color: var(--blue);
+}
+
+.todo-nudge-banner {
+  margin: 12px auto 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  background: var(--blue-soft);
+  border: 1px solid var(--blue-border);
+  color: var(--blue);
+  font-family: inherit;
+  font-size: 12.2px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.todo-nudge-banner:hover {
+  border-color: var(--blue);
+}
+.todo-nudge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--blue);
+  flex-shrink: 0;
+}
+.todo-nudge-arrow {
+  font-weight: 650;
+  opacity: 0.9;
+}
+
+/* Ingredients Row Actions & Smart Procurement Modal */
+.ing-action-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.restock-btn {
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.restock-btn:hover {
+  background: var(--accent);
+  color: #fff;
+}
+.restock-ordered-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--blue-soft);
+  color: var(--blue);
+  border: 1px solid var(--blue-border);
+}
+
+.procurement-modal {
+  width: 580px;
+}
+.proc-cycle-card {
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.proc-cycle-title {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--accent);
+}
+.proc-cycle-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+.proc-qty-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: var(--glass-subtle);
+  border: 1px solid var(--border-hairline);
+  font-size: 12.5px;
+}
+.qty-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.qty-step-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid var(--border-medium);
+  background: var(--glass-card-strong);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.qty-step-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.proc-supplier-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.proc-supplier-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline);
+  background: var(--glass-card);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.proc-supplier-card:hover {
+  border-color: var(--accent-border);
+  background: var(--glass-card-strong);
+}
+.proc-supplier-card.selected {
+  border-color: var(--accent);
+  background: var(--glass-card-strong);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.proc-supplier-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.proc-supplier-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+.proc-supplier-sub {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+.proc-sponsored-tag {
+  font-size: 10.5px;
+  font-weight: 650;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+  border: 1px solid rgba(217, 119, 6, 0.3);
+}
+[data-theme="dark"] .proc-sponsored-tag {
+  background: rgba(251, 191, 36, 0.14);
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.35);
+}
+.proc-price-col {
+  text-align: right;
+  flex-shrink: 0;
+}
+.proc-price-main {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.proc-price-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.proc-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+/* External Platform Merge Pulse Feedback */
+@keyframes kpiMergePulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(0, 122, 255, 0.35);
+    border-color: var(--blue);
+    background: var(--blue-soft);
+  }
+  70% {
+    box-shadow: 0 0 0 5px rgba(0, 122, 255, 0);
+    border-color: var(--blue-border);
+  }
+  100% {
+    box-shadow: var(--shadow-card);
+    border-color: var(--border-hairline);
+    background: var(--glass-card);
+  }
+}
+.kpi-pulse-flash {
+  animation: kpiMergePulse 0.95s ease;
+}
+
 .hidden { display: none !important; }

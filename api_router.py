@@ -174,6 +174,17 @@ def handle_post(
         snap = target_db.replace_batch_fresh(batch_id)
         return "json", HTTPStatus.OK, attach_llm_status(snap, llm_cfg)
 
+    if path == "/api/ingredient/reorder":
+        snap = target_db.reorder_ingredient_batch(
+            batch_id=str(body.get("batch_id", "")),
+            supplier_name=str(body.get("supplier_name", "")),
+            boxes=int(body.get("boxes", 2) or 2),
+            unit_price=float(body.get("unit_price", 128.0) or 128.0),
+            eta=str(body.get("eta", "明早 06:30 冷链直达")),
+            is_sponsored=bool(body.get("is_sponsored", False)),
+        )
+        return "json", HTTPStatus.OK, attach_llm_status(snap, llm_cfg)
+
     if path == "/api/channels/import":
         platform = str(body.get("platform", ""))
         file_name = str(body.get("file_name", "") or "")
