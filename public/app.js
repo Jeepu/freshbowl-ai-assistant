@@ -598,11 +598,11 @@ function selectRagCitations(res) {
   const replyText = String(res.reply || "");
   const picks = [];
 
-  if (branch === "weather_delivery" || /降雨|暴雨|置休|雨天/.test(replyText)) {
+  if (branch === "weather_delivery") {
     picks.push(RAG_KB_DOCS.weather_ops_guide, RAG_KB_DOCS.attribution_manual);
-  } else if (toolsCalled.has("query_marketing_and_competitors") || branch === "acquisition_marketing" || /千川|净 ROI|大盘/.test(replyText)) {
+  } else if (toolsCalled.has("query_marketing_and_competitors") || branch === "acquisition_marketing") {
     picks.push(RAG_KB_DOCS.douyin_roi, RAG_KB_DOCS.price_war_playbook);
-  } else if (toolsCalled.has("query_ingredient_ledger") || toolsCalled.has("query_reviews_feedback") || /牛油果|鸡胸|批次|差评/.test(replyText)) {
+  } else if (toolsCalled.has("query_ingredient_ledger") || toolsCalled.has("query_reviews_feedback")) {
     picks.push(RAG_KB_DOCS.quality_sop, RAG_KB_DOCS.review_recovery);
   } else if (toolsCalled.size > 0) {
     picks.push(RAG_KB_DOCS.attribution_manual);

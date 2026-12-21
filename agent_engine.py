@@ -451,8 +451,8 @@ def _build_historical_comparison(
                 return h
         return None
 
-    # 1. Weather / Rain anti-misjudgment
-    if branch_type == "weather_delivery" or any(w in reply for w in ("降雨", "暴雨", "置休", "雨天")):
+    # 1. Weather / Rain anti-misjudgment (strictly driven by branch or real rain_pause signal, never negative exclusions)
+    if branch_type == "weather_delivery" or bool(db.data.get("weather_ops", {}).get("had_rain_pause")):
         ref = _find_by_topic("weather")
         if ref:
             rev_pct = round((f.get("revenue", 0) - f.get("prev_revenue", 1)) / max(1, f.get("prev_revenue", 1)) * 100, 1)
@@ -507,7 +507,7 @@ def _build_historical_comparison(
         if ref:
             neg = int(r.get("negative_count", 0))
             rating = r.get("rating", 4.8)
-            pass_use = f.get("pass_redemption_rate", f.get("pass_renewal_rate", 64.0))
+            pass_renew = f.get("pass_renewal_rate", 27.5)
             abn_ing = sum(1 for b in db.data.get("ingredients", []) if b.get("status") != "normal")
             if neg <= 2 and abn_ing == 0:
                 tone, label = "green", "较 11-26 明显好转"
@@ -524,7 +524,7 @@ def _build_historical_comparison(
                 "status_label": label,
                 "status_tone": tone,
                 "past_metrics": ref.get("metrics_brief", "差评 2 条 · 周卡核销 71.2% · 评分 4.58"),
-                "current_metrics": f"差评 {neg} 条 · 评分 {rating} · 异常批次 {abn_ing} 批 · 周卡核销 {pass_use}%",
+                "current_metrics": f"差评 {neg} 条 · 评分 {rating} · 异常批次 {abn_ing} 批 · 周卡续费 {pass_renew}%",
                 "delta_summary": delta,
             }
 
