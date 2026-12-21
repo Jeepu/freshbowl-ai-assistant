@@ -29,6 +29,7 @@ const ICONS = {
   camera: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>`,
   mic: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>`,
   keyboard: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 17h10"/></svg>`,
+  clock: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
 };
 
 const RAG_KB_DOCS = {
@@ -119,6 +120,8 @@ const state = {
   aiLinkedViews: new Set(),
   justMergedChannels: false,
   feedbackDrawerOpen: false,
+  historyRailOpen: false,
+  historyFolderFilter: "全部",
   surveyDraft: {
     aiScore: 0,
     moduleScore: 0,
@@ -262,6 +265,8 @@ function injectStaticIcons() {
   document.getElementById("close-drawer-icon").innerHTML = ICONS.close;
   const fbTabIcon = document.getElementById("fb-tab-icon");
   if (fbTabIcon) fbTabIcon.innerHTML = ICONS.messageSquare;
+  const histIcon = document.getElementById("history-toggle-icon");
+  if (histIcon) histIcon.innerHTML = ICONS.clock;
   document.querySelectorAll("[data-svg]").forEach((el) => {
     el.innerHTML = ICONS[el.dataset.svg] || "";
   });
@@ -297,11 +302,12 @@ function syncChromeUI() {
   todoBadge.textContent = todoCount;
   todoBadge.classList.toggle("hidden", todoCount === 0);
 
-  const enabledMemCount = (snap.memories || []).filter((m) => m.enabled).length;
-  const memBadge = document.getElementById("badge-memories");
-  if (memBadge) {
-    memBadge.textContent = enabledMemCount;
-    memBadge.classList.toggle("hidden", enabledMemCount === 0);
+  const histCountEl = document.getElementById("history-count-tag");
+  if (histCountEl) {
+    histCountEl.textContent = (snap.chat_history || []).length;
+  }
+  if (state.historyRailOpen) {
+    renderHistoryRail();
   }
 
   const topTodoPill = document.getElementById("topbar-todo-pill");
@@ -458,7 +464,7 @@ async function switchView(viewName) {
   document.querySelectorAll(".stage-view").forEach((sec) => {
     sec.classList.toggle("active", sec.id === `view-${viewName}`);
   });
-  if (viewName === "todos" || viewName === "memory") {
+  if (viewName === "todos") {
     await inFlightMutation;
   }
   renderCurrentView();
@@ -468,7 +474,6 @@ async function switchView(viewName) {
 function renderCurrentView() {
   if (!state.snapshot) return;
   if (state.activeView === "todos") renderTodosView();
-  if (state.activeView === "memory") renderMemoryView();
   if (state.activeView === "ingredients") renderIngredientsPage();
   if (state.activeView === "funnel_reviews") renderFunnelReviewsPage();
   if (state.activeView === "marketing") renderMarketingPage();
@@ -803,19 +808,35 @@ function mountAssistantExtras(el, res) {
     `;
   }
 
-  const memCtx = res.memory_context || null;
-  if (memCtx) {
-    const usedCats = (memCtx.used_memories || []).map((m) => m.category).filter(Boolean);
-    const pillCls = memCtx.write_blocked ? "memory-hit-pill blocked" : "memory-hit-pill";
-    const pillMain = memCtx.write_blocked
-      ? `记忆防污染已触发 · ${escapeHtml(memCtx.guardrail_note || "故障/缺数轮次禁止写入长期记忆")}`
-      : `AI 记忆治理 · 已调用 ${usedCats.length} 条长期偏好${usedCats.length ? `（${escapeHtml(usedCats.join(" · "))}）` : ""} · 实时数值已强制重新拉库`;
-    html += `
-      <button type="button" class="${pillCls}" data-goto-memory="1">
-        <span>${pillMain}</span>
-        <span style="font-weight:650;white-space:nowrap;">管理记忆 →</span>
-      </button>
-    `;
+  const histCmp = res.historical_comparison || null;
+  if (histCmp) {
+    if (histCmp.blocked) {
+      html += `<div class="hist-compare-card blocked">${ICONS.clock} ${escapeHtml(histCmp.reason || "本次数据不全，暂不与历史对话对比")}</div>`;
+    } else {
+      const toneCls = histCmp.status_tone === "red" ? "red" : "green";
+      html += `
+        <div class="hist-compare-card">
+          <div class="hist-compare-head">
+            <span class="hist-compare-title">${ICONS.clock}<span>历史同类回溯 · 曾于 ${escapeHtml(histCmp.history_date)}「${escapeHtml(histCmp.history_title)}」出现</span></span>
+            <span class="tag-pill ${toneCls}">${escapeHtml(histCmp.status_label)}</span>
+          </div>
+          <div class="hist-compare-grid">
+            <div class="hist-compare-col">
+              <span>当时表现（${escapeHtml(histCmp.history_date)}）</span>
+              <strong>${escapeHtml(histCmp.past_metrics)}</strong>
+            </div>
+            <div class="hist-compare-col">
+              <span>本次最新表现</span>
+              <strong>${escapeHtml(histCmp.current_metrics)}</strong>
+            </div>
+          </div>
+          <div class="hist-compare-foot">
+            <span class="hist-compare-delta">${escapeHtml(histCmp.delta_summary)}</span>
+            <button type="button" class="hist-compare-link" data-open-hist-id="${escapeHtml(histCmp.history_id)}">查看该历史对话 →</button>
+          </div>
+        </div>
+      `;
+    }
   }
 
   const ragDocs = selectRagCitations(res);
@@ -918,8 +939,8 @@ function mountAssistantExtras(el, res) {
     btn.addEventListener("click", () => openRagModal(btn.dataset.ragDoc));
   });
 
-  el.querySelectorAll("[data-goto-memory]").forEach((btn) => {
-    btn.addEventListener("click", () => switchView("memory"));
+  el.querySelectorAll("[data-open-hist-id]").forEach((btn) => {
+    btn.addEventListener("click", () => openHistoryDetailModal(btn.dataset.openHistId));
   });
 
   bindResponseFeedback(el, res);
@@ -1038,15 +1059,28 @@ async function sendMessage(textOverride) {
         state.lastEvaluatedVersion = finalRes.data_version;
         state.revealedWidgets = [...(finalRes.ui_directives?.active_widgets || [])];
         if (!finalRes.memory_context?.write_blocked) {
+          const bt = finalRes.branch_decision?.branch_type || "";
+          const tNames = (finalRes.tool_calls || []).map((t) => t.tool);
+          const inferredFolder =
+            bt === "weather_delivery" || /雨|置休/.test(finalRes.reply || "")
+              ? "履约天气"
+              : bt === "acquisition_marketing" || tNames.includes("query_marketing_and_competitors")
+              ? "投流大盘"
+              : "品控口碑";
+          const inferredTopic = inferredFolder === "履约天气" ? "weather" : inferredFolder === "投流大盘" ? "marketing" : "quality";
           apiPost("/api/history/save", {
             title: text.slice(0, 18),
+            folder: inferredFolder,
+            topic: inferredTopic,
+            metrics_brief: finalRes.historical_comparison?.current_metrics || "实时门店最新口径",
             user_query: text,
             reply_summary: String(finalRes.reply || "").replace(/[#*`>]/g, "").slice(0, 260),
-            tools_used: (finalRes.tool_calls || []).map((t) => t.tool),
+            tools_used: tNames,
           })
             .then((updatedSnap) => {
               if (updatedSnap && updatedSnap.chat_history) {
                 state.snapshot.chat_history = updatedSnap.chat_history;
+                syncChromeUI();
               }
             })
             .catch(() => {});
@@ -3562,17 +3596,46 @@ function bindEvents() {
       if (e.target.id === "ai-entry-modal-overlay") closeAiEntryModal();
     });
   }
-  const memNewDiagBtn = document.getElementById("memory-new-diag-btn");
-  if (memNewDiagBtn) {
-    memNewDiagBtn.addEventListener("click", () => {
-      resetToHomeHero();
-      showToast("已携带当前启用的长期门店记忆回到首页");
+
+  const histToggleBtn = document.getElementById("assistant-history-toggle-btn");
+  const closeHistRailBtn = document.getElementById("close-history-rail-btn");
+  const histNewChatBtn = document.getElementById("hist-new-chat-btn");
+  if (histToggleBtn) {
+    histToggleBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleHistoryRail(!state.historyRailOpen);
     });
   }
+  if (closeHistRailBtn) closeHistRailBtn.addEventListener("click", () => toggleHistoryRail(false));
+  if (histNewChatBtn) {
+    histNewChatBtn.addEventListener("click", () => {
+      toggleHistoryRail(false);
+      resetToHomeHero();
+      showToast("已开启全新诊断对话（隔离上一会话短期上下文）");
+    });
+  }
+  const closeHistModalBtn = document.getElementById("close-hist-modal-btn");
+  if (closeHistModalBtn) closeHistModalBtn.addEventListener("click", closeHistoryDetailModal);
+  const histModalOverlay = document.getElementById("history-detail-modal-overlay");
+  if (histModalOverlay) {
+    histModalOverlay.addEventListener("click", (e) => {
+      if (e.target.id === "history-detail-modal-overlay") closeHistoryDetailModal();
+    });
+  }
+
   document.addEventListener("click", (e) => {
     const entryMenu = document.getElementById("ai-entry-menu");
     if (entryMenu && !entryMenu.classList.contains("hidden") && !e.target.closest("#ai-entry-dropdown-wrap")) {
       entryMenu.classList.add("hidden");
+    }
+    const histRail = document.getElementById("assistant-history-rail");
+    if (
+      state.historyRailOpen &&
+      histRail &&
+      !histRail.contains(e.target) &&
+      !e.target.closest("#assistant-history-toggle-btn")
+    ) {
+      toggleHistoryRail(false);
     }
   });
 
@@ -3869,6 +3932,156 @@ function openAccountInfoModal(kind) {
   }
 
   overlay.classList.remove("hidden");
+}
+
+function toggleHistoryRail(open) {
+  state.historyRailOpen = Boolean(open);
+  const rail = document.getElementById("assistant-history-rail");
+  if (!rail) return;
+  rail.classList.toggle("hidden", !state.historyRailOpen);
+  if (state.historyRailOpen) {
+    renderHistoryRail();
+  }
+}
+
+function renderHistoryRail() {
+  const tabsEl = document.getElementById("hist-folder-tabs");
+  const listEl = document.getElementById("hist-rail-list");
+  if (!tabsEl || !listEl || !state.snapshot) return;
+
+  const allItems = state.snapshot.chat_history || [];
+  const folders = ["全部", "已置顶", "品控口碑", "投流大盘", "履约天气"];
+  const activeFolder = state.historyFolderFilter || "全部";
+
+  tabsEl.innerHTML = folders
+    .map((f) => {
+      const cnt =
+        f === "全部"
+          ? allItems.length
+          : f === "已置顶"
+          ? allItems.filter((x) => x.pinned).length
+          : allItems.filter((x) => x.folder === f).length;
+      return `<button type="button" class="hist-folder-tab ${f === activeFolder ? "active" : ""}" data-hfolder="${escapeHtml(f)}">${escapeHtml(f)} (${cnt})</button>`;
+    })
+    .join("");
+
+  tabsEl.querySelectorAll("[data-hfolder]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      state.historyFolderFilter = btn.dataset.hfolder;
+      renderHistoryRail();
+    });
+  });
+
+  const filtered = allItems
+    .filter((item) => {
+      if (activeFolder === "全部") return true;
+      if (activeFolder === "已置顶") return Boolean(item.pinned);
+      return item.folder === activeFolder;
+    })
+    .slice()
+    .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+
+  if (!filtered.length) {
+    listEl.innerHTML = `<div style="padding:20px 8px;text-align:center;font-size:12px;color:var(--text-muted);">该分类下暂无历史对话</div>`;
+    return;
+  }
+
+  listEl.innerHTML = filtered
+    .map(
+      (h) => `
+      <div class="hist-rail-item ${h.pinned ? "pinned" : ""}" data-open-hist-card="${escapeHtml(h.id)}">
+        <div class="hist-item-top">
+          <span class="tag-pill ${h.pinned ? "blue" : "green"}" style="font-size:10px;padding:1px 6px;">${h.pinned ? "已置顶 · " : ""}${escapeHtml(h.folder || "品控口碑")}</span>
+          <span style="font-size:10.5px;color:var(--text-muted);">${escapeHtml(h.date_short || h.created_at || "")}</span>
+        </div>
+        <div class="hist-item-title">${escapeHtml(h.title)}</div>
+        <div class="hist-item-metrics">${escapeHtml(h.metrics_brief || h.reply_summary.slice(0, 38))}</div>
+        <div class="hist-item-actions" onclick="event.stopPropagation()">
+          <button type="button" class="hist-mini-btn ${h.pinned ? "pinned" : ""}" data-pin-hist="${escapeHtml(h.id)}">
+            ${ICONS.pin}<span>${h.pinned ? "取消置顶" : "Pin 置顶"}</span>
+          </button>
+          <select class="hist-folder-select" data-move-hist="${escapeHtml(h.id)}" title="移动到文件夹">
+            ${["品控口碑", "投流大盘", "履约天气"]
+              .map((fn) => `<option value="${fn}" ${h.folder === fn ? "selected" : ""}>${fn}</option>`)
+              .join("")}
+          </select>
+        </div>
+      </div>
+    `
+    )
+    .join("");
+
+  listEl.querySelectorAll("[data-open-hist-card]").forEach((card) => {
+    card.addEventListener("click", () => openHistoryDetailModal(card.dataset.openHistCard));
+  });
+
+  listEl.querySelectorAll("[data-pin-hist]").forEach((btn) => {
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      state.snapshot = await apiPost("/api/history/pin", { id: btn.dataset.pinHist });
+      renderHistoryRail();
+      showToast("已更新重要对话置顶状态");
+    });
+  });
+
+  listEl.querySelectorAll("[data-move-hist]").forEach((sel) => {
+    sel.addEventListener("change", async (e) => {
+      e.stopPropagation();
+      state.snapshot = await apiPost("/api/history/folder", { id: sel.dataset.moveHist, folder: sel.value });
+      renderHistoryRail();
+      showToast(`已归档至「${sel.value}」文件夹`);
+    });
+  });
+}
+
+function openHistoryDetailModal(histId) {
+  const list = state.snapshot?.chat_history || [];
+  const item = list.find((h) => h.id === histId);
+  if (!item) return;
+
+  toggleHistoryRail(false);
+  const overlay = document.getElementById("history-detail-modal-overlay");
+  const titleEl = document.getElementById("hist-modal-title");
+  const metaEl = document.getElementById("hist-modal-meta");
+  const bodyEl = document.getElementById("hist-modal-body");
+  if (!overlay || !bodyEl) return;
+
+  titleEl.textContent = item.title;
+  metaEl.textContent = `${item.folder || "品控口碑"} · ${item.created_at || ""} · ${item.data_version_label || "只读历史快照"}`;
+  bodyEl.innerHTML = `
+    <div class="rag-chunk-meta">
+      <span class="tag-pill ${item.pinned ? "blue" : "green"}">${item.pinned ? "已置顶 · " : ""}${escapeHtml(item.folder || "品控口碑")}</span>
+      <span class="tag-pill amber">只读历史快照 · 不覆盖实时数值</span>
+    </div>
+    <div class="acct-kv-box">
+      <span>当时核心表现指标</span>
+      <strong>${escapeHtml(item.metrics_brief || "历史门店口径")}</strong>
+    </div>
+    <div class="rag-chunk-quote">
+      <strong>主理人当时提问：</strong>${escapeHtml(item.user_query)}<br/><br/>
+      <strong>AI 当时结论：</strong>${escapeHtml(item.reply_summary)}
+    </div>
+    <div class="rag-chunk-foot">
+      <span>当时调用工具：${escapeHtml((item.tools_used || []).join(" · ") || "基础漏斗")}</span>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="secondary-btn" id="hist-modal-close-ok">关闭</button>
+        <button type="button" class="accent-btn" id="hist-modal-recheck">用最新数据对比再查一次 →</button>
+      </div>
+    </div>
+  `;
+  bodyEl.querySelector("#hist-modal-close-ok").addEventListener("click", closeHistoryDetailModal);
+  bodyEl.querySelector("#hist-modal-recheck").addEventListener("click", () => {
+    closeHistoryDetailModal();
+    resetToHomeHero();
+    sendMessage(item.user_query);
+  });
+  overlay.classList.remove("hidden");
+}
+
+function closeHistoryDetailModal() {
+  const overlay = document.getElementById("history-detail-modal-overlay");
+  if (overlay) overlay.classList.add("hidden");
 }
 
 window.addEventListener("DOMContentLoaded", async () => {

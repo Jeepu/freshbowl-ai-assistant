@@ -240,6 +240,14 @@ def handle_post(
         snap = target_db.append_chat_history(body)
         return "json", HTTPStatus.OK, attach_llm_status(snap, llm_cfg)
 
+    if path == "/api/history/pin":
+        snap = target_db.toggle_history_pin(str(body.get("id", "")))
+        return "json", HTTPStatus.OK, attach_llm_status(snap, llm_cfg)
+
+    if path == "/api/history/folder":
+        snap = target_db.move_history_folder(str(body.get("id", "")), str(body.get("folder", "品控口碑")))
+        return "json", HTTPStatus.OK, attach_llm_status(snap, llm_cfg)
+
     if path == "/api/actions/execute":
         snap = target_db.execute_action(
             action_id=str(body.get("action_id", "")),

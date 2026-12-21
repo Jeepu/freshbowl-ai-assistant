@@ -423,6 +423,114 @@ def _select_used_memories(
     return picked[:3]
 
 
+def _build_historical_comparison(
+    db: StoreDatabase,
+    tool_calls_log: List[Dict[str, Any]],
+    branch_decision: Optional[Dict[str, Any]],
+    verdict: Dict[str, Any],
+    reply: str,
+    write_blocked: bool,
+) -> Optional[Dict[str, Any]]:
+    """Compare current live diagnosis against the most relevant past conversation in chat_history."""
+    if write_blocked:
+        return {
+            "blocked": True,
+            "reason": "本次数据样本不足或接口降级，暂不与历史对话横向对比，且本次不写入历史归档。",
+        }
+
+    history_items = getattr(db, "chat_history", None) or []
+    tools_set = {t.get("tool") for t in tool_calls_log}
+    branch_type = (branch_decision or {}).get("branch_type", "")
+    f = db.data.get("funnel", {})
+    r = db.data.get("reviews", {})
+    m = db.data.get("marketing", {})
+
+    def _find_by_topic(topic: str) -> Optional[Dict[str, Any]]:
+        for h in history_items:
+            if h.get("is_preset") and h.get("topic") == topic:
+                return h
+        return None
+
+    # 1. Weather / Rain anti-misjudgment
+    if branch_type == "weather_delivery" or any(w in reply for w in ("降雨", "暴雨", "置休", "雨天")):
+        ref = _find_by_topic("weather")
+        if ref:
+            rev_pct = round((f.get("revenue", 0) - f.get("prev_revenue", 1)) / max(1, f.get("prev_revenue", 1)) * 100, 1)
+            return {
+                "blocked": False,
+                "history_id": ref["id"],
+                "history_title": ref["title"],
+                "history_date": ref.get("date_short", "11-18"),
+                "folder": ref.get("folder", "履约天气"),
+                "status_label": "同类规律复现 · 保持稳健",
+                "status_tone": "green",
+                "past_metrics": ref.get("metrics_brief", "雨天午市大盘 -14% · 未盲目打折次日回稳"),
+                "current_metrics": f"近7日整体仅 {rev_pct:+}% · 评分 {r.get('rating', 4.8)} 分 · 仅单日暴雨短时置休",
+                "delta_summary": "与 11-18 雨天排查表现高度一致：上次坚持不打折次日即自然回弹，本次继续维持正价即可。",
+            }
+
+    # 2. Marketing / Benchmark / Acquisition (driven by branch/tools, not generic mentions)
+    if (
+        branch_type == "acquisition_marketing"
+        or "query_marketing_and_competitors" in tools_set
+    ):
+        ref = _find_by_topic("marketing")
+        if ref:
+            net_roi = m.get("net_roi", m.get("ad_roi", 1.5))
+            ctr = m.get("ad_ctr", 3.8)
+            new_ord = f.get("new_customer_orders", 138)
+            worse = float(net_roi) < 1.1 or float(ctr) < 2.8
+            return {
+                "blocked": False,
+                "history_id": ref["id"],
+                "history_title": ref["title"],
+                "history_date": ref.get("date_short", "11-22"),
+                "folder": ref.get("folder", "投流大盘"),
+                "status_label": "较 11-22 明显滑坡" if worse else "与 11-22 同样稳健",
+                "status_tone": "red" if worse else "green",
+                "past_metrics": ref.get("metrics_brief", "千川净 ROI 1.68 · CTR 4.1% · 新客 142 单"),
+                "current_metrics": f"净 ROI {net_roi} · CTR {ctr}% · 新客 {new_ord} 单",
+                "delta_summary": (
+                    "相比 11-22 盈利期，当前旧素材持续老化且叠加商圈低价分流，净 ROI 已跌破保本线，需立即停损换新素材。"
+                    if worse
+                    else "相比 11-22 复盘基线，投流效率与新客转化保持在健康盈利区间，可继续沿用当前投放节奏。"
+                ),
+            }
+
+    # 3. Quality / Reviews / Ingredients (default primary store story)
+    if (
+        "query_ingredient_ledger" in tools_set
+        or "query_reviews_feedback" in tools_set
+        or "query_business_funnel" in tools_set
+    ):
+        ref = _find_by_topic("quality")
+        if ref:
+            neg = int(r.get("negative_count", 0))
+            rating = r.get("rating", 4.8)
+            pass_use = f.get("pass_redemption_rate", f.get("pass_renewal_rate", 64.0))
+            abn_ing = sum(1 for b in db.data.get("ingredients", []) if b.get("status") != "normal")
+            if neg <= 2 and abn_ing == 0:
+                tone, label = "green", "较 11-26 明显好转"
+                delta = "相比 11-26 初现 2 条牛油果苗头差评，当前台账已全部新鲜、差评清零回稳，整改措施已见效。"
+            else:
+                tone, label = "red", "较 11-26 持续恶化"
+                delta = f"11-26 初查时仅 2 条口感苗头反馈；本次差评扩至 {neg} 条且仍有 {abn_ing} 批异常食材，拖累周卡复购，必须立刻换批止损。"
+            return {
+                "blocked": False,
+                "history_id": ref["id"],
+                "history_title": ref["title"],
+                "history_date": ref.get("date_short", "11-26"),
+                "folder": ref.get("folder", "品控口碑"),
+                "status_label": label,
+                "status_tone": tone,
+                "past_metrics": ref.get("metrics_brief", "差评 2 条 · 周卡核销 71.2% · 评分 4.58"),
+                "current_metrics": f"差评 {neg} 条 · 评分 {rating} · 异常批次 {abn_ing} 批 · 周卡核销 {pass_use}%",
+                "delta_summary": delta,
+            }
+
+    return None
+
+
 def _run_deepseek_reasoning_stream(
     db: StoreDatabase,
     user_message: str,
@@ -953,15 +1061,18 @@ def stream_5_node_pipeline(
 
     used_memories = _select_used_memories(db, tool_calls_log, branch_summary, reply)
     write_blocked = bool(has_tool_issue or verdict.get("data_gaps"))
+    historical_comparison = _build_historical_comparison(
+        db, tool_calls_log, branch_summary, verdict, reply, write_blocked
+    )
     memory_context = {
         "used_memories": used_memories,
         "total_enabled": len([m for m in (getattr(db, "memories", None) or []) if m.get("enabled")]),
         "short_term_turns": len(hist),
         "write_blocked": write_blocked,
         "guardrail_note": (
-            "故障/缺数轮次已拦截写入长期记忆，防止脏数据污染"
+            "故障/缺数轮次已拦截写入历史归档，防止脏数据污染"
             if write_blocked
-            else "实时经营数值已强制重新拉库，仅复用长期偏好记忆"
+            else "实时经营数值已强制重新拉库，历史对话仅作对比参考"
         ),
     }
 
@@ -979,6 +1090,7 @@ def stream_5_node_pipeline(
             "verdict": verdict,
             "ui_directives": ui_directives,
             "memory_context": memory_context,
+            "historical_comparison": historical_comparison,
             "data_version": _data_version(),
         },
     )

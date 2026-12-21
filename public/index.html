@@ -78,13 +78,6 @@
                 </span>
                 <span class="rail-badge blue hidden" id="badge-todos">0</span>
               </button>
-              <button class="rail-item" data-view="memory" title="AI 记忆管理与历史诊断记录">
-                <span class="rail-left">
-                  <span class="rail-svg" data-svg="brain"></span>
-                  <span class="rail-text">AI 记忆与历史</span>
-                </span>
-                <span class="rail-badge green" id="badge-memories">5</span>
-              </button>
             </div>
 
             <div class="sidebar-group">
@@ -142,6 +135,31 @@
         <main class="stage">
           <!-- VIEW 1: AI ASSISTANT (Focus Hero <-> Progressive Split Canvas) -->
           <section id="view-assistant" class="stage-view active">
+            <!-- Lightweight Doubao/Gemini-Style History & Folder Trigger -->
+            <div class="assistant-history-toolbar">
+              <button type="button" class="history-toggle-pill" id="assistant-history-toggle-btn" title="展开历史对话、文件夹分类与置顶记录">
+                <span id="history-toggle-icon"></span>
+                <span>历史对话</span>
+                <span class="count-tag" id="history-count-tag">3</span>
+              </button>
+            </div>
+
+            <!-- Collapsible Doubao/Gemini-Style History & Folders Slide-Over Rail -->
+            <aside class="assistant-history-rail hidden" id="assistant-history-rail" aria-label="历史对话与文件夹归档">
+              <div class="hist-rail-head">
+                <div>
+                  <h4>历史对话</h4>
+                  <p>按文件夹分类 · 支持重要对话 Pin 置顶</p>
+                </div>
+                <button type="button" class="icon-close-btn" id="close-history-rail-btn" title="收起">✕</button>
+              </div>
+              <div class="hist-folder-tabs" id="hist-folder-tabs"></div>
+              <div class="hist-rail-list" id="hist-rail-list"></div>
+              <div class="hist-rail-foot">
+                <button type="button" class="accent-btn" id="hist-new-chat-btn" style="width:100%;">+ 发起新诊断对话</button>
+              </div>
+            </aside>
+
             <div id="assistant-shell" class="assistant-shell mode-focus">
               <!-- Chat Column -->
               <div class="chat-pane">
@@ -246,20 +264,6 @@
                 </div>
               </div>
               <div id="todos-view-content"></div>
-            </div>
-          </section>
-
-          <!-- VIEW 2B: AI MEMORY & HISTORICAL SESSIONS -->
-          <section id="view-memory" class="stage-view">
-            <div class="manual-page">
-              <div class="manual-header">
-                <div>
-                  <h2>AI 记忆库与历史诊断记录</h2>
-                  <p>像真实 AI 产品一样透明管理「长期门店偏好记忆」、配置「防过期数值污染红线」，并随时回看历史诊断只读快照。</p>
-                </div>
-                <button class="accent-btn" id="memory-new-diag-btn">带着当前记忆去提问</button>
-              </div>
-              <div id="memory-view-content"></div>
             </div>
           </section>
 
@@ -396,6 +400,20 @@
         <button id="close-ai-entry-modal-btn" class="icon-close-btn" title="关闭">✕</button>
       </div>
       <div id="ai-entry-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Historical Conversation Snapshot Modal -->
+  <div id="history-detail-modal-overlay" class="modal-overlay hidden">
+    <div class="glass-modal rag-modal" role="dialog" aria-modal="true" aria-labelledby="hist-modal-title">
+      <div class="modal-head">
+        <div>
+          <h3 id="hist-modal-title">历史诊断回溯</h3>
+          <p id="hist-modal-meta">只读历史快照 · 不覆盖当前实时门店数据</p>
+        </div>
+        <button id="close-hist-modal-btn" class="icon-close-btn" title="关闭">✕</button>
+      </div>
+      <div id="hist-modal-body" class="modal-body"></div>
     </div>
   </div>
 

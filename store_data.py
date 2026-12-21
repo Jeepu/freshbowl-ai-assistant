@@ -1035,8 +1035,13 @@ def _build_default_chat_history() -> List[Dict[str, Any]]:
         {
             "id": "HIST-01",
             "title": "招牌牛油果复购预警初查",
+            "folder": "品控口碑",
+            "pinned": True,
+            "topic": "quality",
             "created_at": "11-26 14:15",
-            "data_version_label": "11-26 历史数据快照",
+            "date_short": "11-26",
+            "data_version_label": "11-26 历史快照",
+            "metrics_brief": "差评 2 条 · 周卡核销 71.2% · 评分 4.58",
             "tools_used": ["query_business_funnel", "query_reviews_feedback"],
             "user_query": "帮我看下这周周卡核销是不是有点变慢了？",
             "reply_summary": "周卡核销率由 78.5% 小幅回落至 71.2%，评论区开始出现 2 条关于牛油果口感偏涩的苗头反馈，建议加强早班开盒效期巡检，并持续观察 3 天。",
@@ -1045,8 +1050,13 @@ def _build_default_chat_history() -> List[Dict[str, Any]]:
         {
             "id": "HIST-02",
             "title": "午市新客券与千川净 ROI 复盘",
+            "folder": "投流大盘",
+            "pinned": False,
+            "topic": "marketing",
             "created_at": "11-22 18:40",
-            "data_version_label": "11-22 历史数据快照",
+            "date_short": "11-22",
+            "data_version_label": "11-22 历史快照",
+            "metrics_brief": "千川净 ROI 1.68 · CTR 4.1% · 新客 142 单",
             "tools_used": ["query_business_funnel", "query_marketing_and_competitors"],
             "user_query": "这周巨量本地推和新人满35减5券投得划算吗？",
             "reply_summary": "扣除抽佣与原料成本后，本地推三文鱼拉新计划净 ROI 为 1.68（高于保本线 1.0），新人券核销率 32.4% 表现稳健；建议保持当前预算节奏，暂不扩投低客单计划。",
@@ -1055,11 +1065,16 @@ def _build_default_chat_history() -> List[Dict[str, Any]]:
         {
             "id": "HIST-03",
             "title": "雨天午高峰骑手延迟复核",
+            "folder": "履约天气",
+            "pinned": False,
+            "topic": "weather",
             "created_at": "11-18 15:10",
-            "data_version_label": "11-18 历史数据快照",
+            "date_short": "11-18",
+            "data_version_label": "11-18 历史快照",
+            "metrics_brief": "雨天午市大盘 -14% · 未盲目打折 · 次日自然回稳",
             "tools_used": ["query_business_funnel"],
             "user_query": "今天中午外卖少了不少单，要不要发个满减券冲一下？",
-            "reply_summary": "监测到杨浦区午市降雨导致运力紧张，同商圈大盘午市普遍下滑 14%，本店评分与复购未受影响。已按经营原则拦截盲目打折，建议维持正价并开启备餐保温提示。",
+            "reply_summary": "监测到杨浦区午市降雨导致运力紧张，同商圈大盘午市普遍下滑 14%，本店评分与复购未受影响。坚持不打折，次日单量自然恢复。",
             "is_preset": True,
         },
     ]
@@ -1418,11 +1433,18 @@ class StoreDatabase:
         reply_s = str(payload.get("reply_summary", "") or "").strip()
         if user_q and reply_s:
             title = str(payload.get("title", "") or user_q[:18]).strip()
+            folder = str(payload.get("folder", "") or "品控口碑").strip()
+            topic = str(payload.get("topic", "") or "quality").strip()
             entry = {
                 "id": f"HIST-LIVE-{int(datetime.now().timestamp()) % 100000}",
                 "title": title,
+                "folder": folder,
+                "pinned": False,
+                "topic": topic,
                 "created_at": datetime.now().strftime("%m-%d %H:%M"),
+                "date_short": "刚刚",
                 "data_version_label": f"实时诊断快照 (v{self.data_version})",
+                "metrics_brief": str(payload.get("metrics_brief", "") or "实时门店最新口径"),
                 "tools_used": list(payload.get("tools_used") or []),
                 "user_query": user_q,
                 "reply_summary": reply_s[:360],
@@ -1430,6 +1452,22 @@ class StoreDatabase:
             }
             self.chat_history.insert(0, entry)
             self.chat_history = self.chat_history[:12]
+        return self.get_snapshot()
+
+    def toggle_history_pin(self, hist_id: str) -> Dict[str, Any]:
+        for h in self.chat_history:
+            if h["id"] == hist_id:
+                h["pinned"] = not bool(h.get("pinned", False))
+                break
+        return self.get_snapshot()
+
+    def move_history_folder(self, hist_id: str, folder: str) -> Dict[str, Any]:
+        valid = ("品控口碑", "投流大盘", "履约天气")
+        target = folder if folder in valid else "品控口碑"
+        for h in self.chat_history:
+            if h["id"] == hist_id:
+                h["folder"] = target
+                break
         return self.get_snapshot()
 
     def export_state_dict(self) -> Dict[str, Any]:
