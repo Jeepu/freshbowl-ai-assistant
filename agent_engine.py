@@ -1181,7 +1181,7 @@ def generate_review_reply(
                     {"role": "system", "content": prompt_sys},
                     {"role": "user", "content": prompt_user},
                 ],
-                tools_schema=None,
+                tool_schemas=None,
             )
             draft_text = (resp["choices"][0]["message"].get("content") or "").strip().strip('"').strip("“”")
             if draft_text:
