@@ -2672,18 +2672,39 @@ function renderFunnelReviewsPage() {
   const reviewsHtml = filteredReviews
     .map((i) => {
       const isNeg = Number(i.rating) <= 3;
+      const hasReply = Boolean(i.merchant_reply);
       const traceCta =
         isNeg && (i.linked_batch_id || (i.keywords || []).some((k) => /牛油果|鸡胸|酸味|氧化|批次/.test(k)))
-          ? `<button class="review-trace-link" data-jump-view="ingredients">去品控台账查${i.linked_batch_id ? "批次 " + escapeHtml(i.linked_batch_id) : "开盒供应商"} →</button>`
+          ? `<button type="button" class="review-trace-link" data-jump-view="ingredients" onclick="event.stopPropagation()">去品控台账查${i.linked_batch_id ? "批次 " + escapeHtml(i.linked_batch_id) : "开盒供应商"} →</button>`
           : "";
+      const replyBubble = hasReply
+        ? `
+          <div class="merchant-reply-bubble">
+            <div class="merchant-reply-meta">
+              <span>商家已回复 · ${escapeHtml(i.reply_source || "主理人回复")}</span>
+              <span>${escapeHtml(i.replied_at || "")}</span>
+            </div>
+            <div>${escapeHtml(i.merchant_reply)}</div>
+          </div>
+        `
+        : "";
       return `
-        <div class="review-item">
+        <div class="review-item clickable" data-open-review="${escapeHtml(i.id)}" title="点击查看评价与订单详情并回复">
           <div class="review-meta">
-            <span><strong>${escapeHtml(i.sku)}</strong> · ${escapeHtml(i.channel)} · ${renderStarsSvg(i.rating)}</span>
+            <span><strong>${escapeHtml(i.customer_name || "顾客")}</strong> · ${escapeHtml(i.sku)} · ${escapeHtml(i.channel)} · ${renderStarsSvg(i.rating)}</span>
             <span>${escapeHtml(i.date)}</span>
           </div>
           <div>${escapeHtml(i.text)}</div>
-          ${traceCta}
+          ${replyBubble}
+          <div class="review-card-foot">
+            <div class="review-card-foot-left">
+              <span class="review-order-mini">订单 ${escapeHtml(i.order_id || "")}</span>
+              ${traceCta}
+            </div>
+            <button type="button" class="review-reply-btn ${hasReply ? "replied" : ""}" data-open-review-btn="${escapeHtml(i.id)}">
+              ${hasReply ? `${ICONS.check}<span>已回复 · 编辑</span>` : `${ICONS.messageSquare}<span>回复</span>`}
+            </button>
+          </div>
         </div>
       `;
     })
@@ -2797,8 +2818,230 @@ function renderFunnelReviewsPage() {
     });
   });
   root.querySelectorAll("[data-jump-view]").forEach((btn) => {
-    btn.addEventListener("click", () => switchView(btn.dataset.jumpView));
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      switchView(btn.dataset.jumpView);
+    });
   });
+  root.querySelectorAll("[data-open-review]").forEach((card) => {
+    card.addEventListener("click", () => openReviewReplyModal(card.dataset.openReview));
+  });
+  root.querySelectorAll("[data-open-review-btn]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openReviewReplyModal(btn.dataset.openReviewBtn);
+    });
+  });
+}
+
+function closeReviewReplyModal() {
+  const overlay = document.getElementById("review-reply-modal-overlay");
+  if (overlay) overlay.classList.add("hidden");
+}
+
+function openReviewReplyModal(reviewId) {
+  const revItems = state.snapshot?.data?.reviews?.items || [];
+  const allItems = state.snapshot?.data?.reviews?.all_items || [];
+  const item = revItems.find((r) => r.id === reviewId) || allItems.find((r) => r.id === reviewId);
+  if (!item) return;
+
+  const overlay = document.getElementById("review-reply-modal-overlay");
+  const titleEl = document.getElementById("rev-modal-title");
+  const subEl = document.getElementById("rev-modal-sub");
+  const bodyEl = document.getElementById("rev-modal-body");
+  if (!overlay || !bodyEl) return;
+
+  const ingredients = state.snapshot?.data?.ingredients || [];
+  let linkedBatch = null;
+  if (item.linked_batch_id) {
+    linkedBatch = ingredients.find((b) => b.batch_id === item.linked_batch_id) || null;
+  } else if (Number(item.rating) <= 3) {
+    linkedBatch = ingredients.find((b) => (/牛油果/.test(item.text) && /牛油果/.test(b.name)) || (/鸡胸/.test(item.text) && /鸡胸/.test(b.name))) || null;
+  }
+
+  let aiDraft = null;
+  let aiLoading = false;
+  let draftInputText = item.merchant_reply || "";
+  let editedFromAi = false;
+
+  titleEl.textContent = `评价详情与智能回复 · ${item.customer_name || "顾客"}`;
+  subEl.textContent = `${item.channel} · 订单号 ${item.order_id || ""} · 评价时间 ${item.date}`;
+
+  const renderModal = () => {
+    const custInitial = (item.customer_name || "顾").slice(0, 1);
+    const itemsChips = (item.order_items || [item.sku])
+      .map((it) => `<span class="rev-item-chip">${escapeHtml(it)}</span>`)
+      .join("");
+
+    let kitchenHtml = "";
+    if (linkedBatch) {
+      const isAbn = linkedBatch.status !== "normal";
+      const stTxt =
+        linkedBatch.status === "expired"
+          ? `已超时 ${Math.abs(linkedBatch.remaining_hours)}h`
+          : linkedBatch.status === "expiring"
+          ? `临期仅剩 ${linkedBatch.remaining_hours}h`
+          : `已换新 · 新鲜剩余 ${linkedBatch.remaining_hours}h`;
+      kitchenHtml = `
+        <div class="rev-kitchen-link-bar ${isAbn ? "" : "ok"}">
+          <strong>店内品控关联核查：</strong>${escapeHtml(linkedBatch.name)}（${escapeHtml(linkedBatch.batch_id)} · 供应商：${escapeHtml(linkedBatch.supplier || "冷链直供")}）当前状态：<strong>${stTxt}</strong>
+        </div>
+      `;
+    }
+
+    let aiBoxHtml = "";
+    if (aiDraft) {
+      const basisChips = (aiDraft.grounded_basis || [])
+        .map((b) => `<span class="rev-ai-basis-chip">${escapeHtml(b)}</span>`)
+        .join("");
+      aiBoxHtml = `
+        <div class="rev-ai-draft-box">
+          <div class="rev-ai-draft-head">
+            <span>${ICONS.sparkles} AI 拟写有理有据回复（请主理人核验后再发出）</span>
+            <span class="tag-pill blue">${aiDraft.mode_used === "deepseek_api" ? "DeepSeek 实时生成" : "本地动态引擎"}</span>
+          </div>
+          ${basisChips ? `<div class="rev-ai-basis-row">${basisChips}</div>` : ""}
+          <div class="rev-ai-draft-text">${escapeHtml(aiDraft.draft_text)}</div>
+          <div class="rev-ai-draft-actions">
+            <button type="button" class="danger-ghost-btn" id="rev-ai-cancel-btn">取消</button>
+            <button type="button" class="secondary-btn" id="rev-ai-edit-btn">编辑</button>
+            <button type="button" class="accent-btn" id="rev-ai-send-direct-btn">直接回复</button>
+          </div>
+        </div>
+      `;
+    }
+
+    bodyEl.innerHTML = `
+      <div class="rev-order-panel">
+        <div class="rev-order-head">
+          <div class="rev-customer-lockup">
+            <span class="rev-cust-avatar">${escapeHtml(custInitial)}</span>
+            <div>
+              <div style="font-size:13px;font-weight:650;color:var(--text-primary);">
+                ${escapeHtml(item.customer_name || "门店顾客")}
+                <span class="tag-pill blue" style="margin-left:6px;font-size:10.5px;">${escapeHtml(item.customer_tier || "复购顾客")}</span>
+              </div>
+              <div style="font-size:11.2px;color:var(--text-muted);margin-top:2px;">
+                订单号：<strong>${escapeHtml(item.order_id || "")}</strong> · ${escapeHtml(item.fulfill_mode || "外卖配送")} · 实付 <strong>¥${Number(item.order_amount || 39).toFixed(1)}</strong>
+              </div>
+            </div>
+          </div>
+          <div>${renderStarsSvg(item.rating)}</div>
+        </div>
+        <div style="font-size:11.2px;color:var(--text-muted);">下单商品明细：</div>
+        <div class="rev-order-items-row">${itemsChips}</div>
+        ${kitchenHtml}
+      </div>
+
+      <div class="rag-chunk-quote" style="border-left-color:${Number(item.rating) <= 3 ? "var(--red)" : "var(--accent)"};">
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">顾客评价原文（${escapeHtml(item.date)}）</div>
+        <div>${escapeHtml(item.text)}</div>
+      </div>
+
+      ${aiBoxHtml}
+
+      <div class="rev-composer-wrap">
+        <div style="font-size:12px;font-weight:600;color:var(--text-primary);">
+          商家回复内容 ${editedFromAi ? '<span class="tag-pill blue" style="margin-left:6px;font-size:10.5px;">已载入 AI 草稿 · 可自由修改</span>' : ""}
+        </div>
+        <textarea id="rev-reply-input" class="rev-reply-textarea" placeholder="在此输入回复内容，或点击下方「AI 智能拟写」，结合订单与后厨实况生成有理有据的回复草稿…">${escapeHtml(draftInputText)}</textarea>
+        <div class="rev-composer-actions">
+          <button type="button" class="ai-compose-btn" id="rev-ai-draft-btn" ${aiLoading ? "disabled" : ""}>
+            ${ICONS.sparkles}
+            <span>${aiLoading ? "AI 正在结合订单与后厨实况拟写…" : "AI 智能拟写回复"}</span>
+          </button>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="secondary-btn" id="rev-modal-cancel-btn">关闭</button>
+            <button type="button" class="accent-btn" id="rev-send-reply-btn">确认发送回复</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const inputEl = bodyEl.querySelector("#rev-reply-input");
+    if (inputEl) {
+      inputEl.addEventListener("input", () => {
+        draftInputText = inputEl.value;
+      });
+    }
+
+    bodyEl.querySelector("#rev-modal-cancel-btn").addEventListener("click", closeReviewReplyModal);
+
+    bodyEl.querySelector("#rev-ai-draft-btn").addEventListener("click", async () => {
+      aiLoading = true;
+      renderModal();
+      try {
+        aiDraft = await apiPost("/api/reviews/ai-reply", { review_id: item.id });
+      } catch (err) {
+        showToast(`AI 拟写失败：${err.message || "请重试"}`);
+      } finally {
+        aiLoading = false;
+        renderModal();
+      }
+    });
+
+    const cancelDraftBtn = bodyEl.querySelector("#rev-ai-cancel-btn");
+    if (cancelDraftBtn) {
+      cancelDraftBtn.addEventListener("click", () => {
+        aiDraft = null;
+        renderModal();
+        showToast("已删除该条 AI 回复草稿");
+      });
+    }
+
+    const editDraftBtn = bodyEl.querySelector("#rev-ai-edit-btn");
+    if (editDraftBtn) {
+      editDraftBtn.addEventListener("click", () => {
+        draftInputText = aiDraft?.draft_text || "";
+        editedFromAi = true;
+        aiDraft = null;
+        renderModal();
+        const box = bodyEl.querySelector("#rev-reply-input");
+        if (box) {
+          box.focus();
+          box.setSelectionRange(box.value.length, box.value.length);
+        }
+        showToast("已将 AI 草稿载入输入框，编辑满意后点击「确认发送回复」");
+      });
+    }
+
+    const sendDirectBtn = bodyEl.querySelector("#rev-ai-send-direct-btn");
+    if (sendDirectBtn) {
+      sendDirectBtn.addEventListener("click", async () => {
+        const textToSend = (aiDraft?.draft_text || "").trim();
+        if (!textToSend) return;
+        state.snapshot = await apiPost("/api/reviews/reply", {
+          review_id: item.id,
+          reply_text: textToSend,
+          reply_source: "AI 拟写·主理人确认直发",
+        });
+        closeReviewReplyModal();
+        syncChromeUI();
+        renderFunnelReviewsPage();
+        showToast(`已确认并发送对「${item.customer_name || "顾客"}」的评价回复`);
+      });
+    }
+
+    bodyEl.querySelector("#rev-send-reply-btn").addEventListener("click", async () => {
+      const textToSend = (draftInputText || "").trim();
+      if (!textToSend) {
+        showToast("请先输入回复内容，或点击「AI 智能拟写回复」生成草稿");
+        return;
+      }
+      state.snapshot = await apiPost("/api/reviews/reply", {
+        review_id: item.id,
+        reply_text: textToSend,
+        reply_source: editedFromAi ? "AI 拟写·主理人编辑" : "主理人手工回复",
+      });
+      closeReviewReplyModal();
+      syncChromeUI();
+      renderFunnelReviewsPage();
+      showToast(`已发送对「${item.customer_name || "顾客"}」的评价回复`);
+    });
+  };
+
+  renderModal();
+  overlay.classList.remove("hidden");
 }
 
 function computeFilteredBenchmark(baseBench, filters) {
@@ -3620,6 +3863,15 @@ function bindEvents() {
   if (histModalOverlay) {
     histModalOverlay.addEventListener("click", (e) => {
       if (e.target.id === "history-detail-modal-overlay") closeHistoryDetailModal();
+    });
+  }
+
+  const closeRevModalBtn = document.getElementById("close-rev-modal-btn");
+  if (closeRevModalBtn) closeRevModalBtn.addEventListener("click", closeReviewReplyModal);
+  const revModalOverlay = document.getElementById("review-reply-modal-overlay");
+  if (revModalOverlay) {
+    revModalOverlay.addEventListener("click", (e) => {
+      if (e.target.id === "review-reply-modal-overlay") closeReviewReplyModal();
     });
   }
 

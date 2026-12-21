@@ -248,6 +248,24 @@ def handle_post(
         snap = target_db.move_history_folder(str(body.get("id", "")), str(body.get("folder", "品控口碑")))
         return "json", HTTPStatus.OK, attach_llm_status(snap, llm_cfg)
 
+    if path == "/api/reviews/ai-reply":
+        review_id = str(body.get("review_id", ""))
+        try:
+            draft = agent_engine.generate_review_reply(target_db, review_id, llm_config=llm_cfg)
+        except ValueError as exc:
+            return "json", HTTPStatus.BAD_REQUEST, {"error": str(exc)}
+        return "json", HTTPStatus.OK, draft
+
+    if path == "/api/reviews/reply":
+        review_id = str(body.get("review_id", ""))
+        reply_text = str(body.get("reply_text", ""))
+        reply_source = str(body.get("reply_source", "人工回复"))
+        try:
+            snap = target_db.save_review_reply(review_id, reply_text, reply_source=reply_source)
+        except ValueError as exc:
+            return "json", HTTPStatus.BAD_REQUEST, {"error": str(exc)}
+        return "json", HTTPStatus.OK, attach_llm_status(snap, llm_cfg)
+
     if path == "/api/actions/execute":
         snap = target_db.execute_action(
             action_id=str(body.get("action_id", "")),

@@ -1096,6 +1096,132 @@ def stream_5_node_pipeline(
     )
 
 
+def generate_review_reply(
+    db: StoreDatabase,
+    review_id: str,
+    llm_config: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Generate a grounded, sincere, merchant-ready draft reply for a specific customer review (HITL check)."""
+    cfg = llm_config or {"mode": "local", "api_key": ""}
+    rev_data = db.data.get("reviews", {})
+    target = None
+    for bucket in ("items", "all_items"):
+        for item in rev_data.get(bucket) or []:
+            if item.get("id") == review_id:
+                target = item
+                break
+        if target:
+            break
+    if not target:
+        raise ValueError(f"未找到评价记录: {review_id}")
+
+    customer = target.get("customer_name", "顾客")
+    tier = target.get("customer_tier", "门店顾客")
+    order_id = target.get("order_id", "")
+    order_items = target.get("order_items") or [target.get("sku", "轻食碗")]
+    rating = int(target.get("rating", 5))
+    text = str(target.get("text", ""))
+    linked_bid = target.get("linked_batch_id")
+
+    # Gather live kitchen & store evidence
+    linked_batch = None
+    for b in db.data.get("ingredients", []):
+        if linked_bid and b.get("batch_id") == linked_bid:
+            linked_batch = b
+            break
+    if not linked_batch and rating <= 3:
+        for b in db.data.get("ingredients", []):
+            if any(k in b.get("name", "") for k in ("牛油果", "鸡胸") if k in text):
+                linked_batch = b
+                break
+
+    basis: List[str] = [f"核实订单 {order_id}（{tier}）"]
+    kitchen_fact = "后厨当前在用食材均在安全效期内。"
+    if linked_batch:
+        b_st = linked_batch.get("status", "normal")
+        if b_st == "expired":
+            kitchen_fact = f"后厨已核查到对应批次 {linked_batch['batch_id']}（{linked_batch['name']}，供应商：{linked_batch.get('supplier', '冷链直供')}）存在超时 {abs(linked_batch.get('remaining_hours', 0))}h 情况，现已紧急下架并更换新鲜批次。"
+            basis.append(f"联动品控台账 {linked_batch['batch_id']}（{linked_batch.get('supplier', '')}·已核实超时）")
+        elif b_st == "expiring":
+            kitchen_fact = f"后厨已核查到对应批次 {linked_batch['batch_id']}（{linked_batch['name']}）临近效期末端，已提前撤下并收紧开盒巡检频次。"
+            basis.append(f"联动品控台账 {linked_batch['batch_id']}（临期已预警）")
+        else:
+            kitchen_fact = f"后厨已核查对应批次 {linked_batch['batch_id']}（{linked_batch['name']}）并已完成换新开盒，目前全部处于新鲜期。"
+            basis.append(f"已确认批次 {linked_batch['batch_id']} 完成换新")
+    weather = db.data.get("weather_ops", {})
+    if rating <= 3 and ("慢" in text or "凉" in text or weather.get("had_rain_pause")):
+        basis.append("结合杨浦当日强降雨运力波动说明")
+    if rating <= 3 and ("周卡" in tier or "老客" in tier or "周卡" in text):
+        basis.append("遵循老客挽回策略（附定向 8 元致歉换购券）")
+    elif rating >= 4:
+        basis.append("强化招牌复购与周卡会员引导")
+
+    draft_text = ""
+    mode_used = "local_dynamic"
+
+    if cfg.get("mode") == "deepseek" and cfg.get("api_key"):
+        try:
+            prompt_sys = (
+                "你是「春信轻食 FreshBowl · 上海杨浦店」的主理人助理，负责帮老板拟写对外公开的顾客评价回复。\n"
+                "要求：\n"
+                "1. 真诚、克制、有人情味，绝不用空洞模板腔（禁用“亲亲”“非常抱歉给您带来不便”等敷衍套话，禁用 Emoji）。\n"
+                "2. 有理有据：自然结合订单菜品、顾客身份及后厨真实核查结果作答；差评要坦诚认责、说明具体整改动作并给出体面补偿（如联系售后补发 8 元定向致歉换购券）；好评要真诚致谢并自然欢迎常来。\n"
+                "3. 严格控制在 75–125 字之间，直接输出回复正文，不要加引号或前缀。"
+            )
+            prompt_user = (
+                f"顾客：{customer}（{tier}）\n"
+                f"订单号：{order_id}，下单商品：{'、'.join(order_items)}\n"
+                f"评分：{rating} 星，评价原文：{text}\n"
+                f"店内真实核查情况：{kitchen_fact}\n"
+                "请拟写一条有理有据、老板审核后即可发布的商家回复。"
+            )
+            resp = _call_deepseek_chat(
+                cfg["api_key"],
+                [
+                    {"role": "system", "content": prompt_sys},
+                    {"role": "user", "content": prompt_user},
+                ],
+                tools_schema=None,
+            )
+            draft_text = (resp["choices"][0]["message"].get("content") or "").strip().strip('"').strip("“”")
+            if draft_text:
+                mode_used = "deepseek_api"
+        except Exception:
+            draft_text = ""
+
+    if not draft_text:
+        if rating <= 3:
+            if linked_batch:
+                coupon_tip = "作为老客，我们已为您备好 1 张 8 元无门槛致歉换购券，私信订单尾号即可直接补发。" if ("周卡" in tier or "老客" in tier or "周卡" in text) else "欢迎私信订单号，我们为您安排重新补做或定向致歉补偿。"
+                draft_text = (
+                    f"{customer}您好，看到您对「{target.get('sku', '轻食碗')}」的反馈我们第一时间核查了后厨开盒台账，"
+                    f"确因当日 {linked_batch['name']}（批次 {linked_batch['batch_id']}）临近效期影响了口感，非常愧对您的信任。"
+                    f"目前我们已立刻下架该批次、更换新鲜原料并加强早晚巡检。{coupon_tip}"
+                )
+            elif "酱" in text or "油醋汁" in text:
+                draft_text = (
+                    f"{customer}您好，核对了您的订单（{order_id}），这次打包漏放足量油醋汁且品控把关不够细致，确实是我们的疏忽。"
+                    "我们已同步后厨在出餐台增加酱料复核环节并收紧鲜果开盒时长；欢迎私信门店为您补发一份定向致歉券，盼有机会重新让您满意。"
+                )
+            else:
+                draft_text = (
+                    f"{customer}您好，已核实您的订单 {order_id}。很抱歉本次出餐与履约体验未达预期，"
+                    "我们已将您反馈的细节同步给当班厨师与出餐台逐项复盘整改。欢迎联系门店客服，我们为您送上专属致歉心意券，期待下次给您交出满分表现。"
+                )
+        else:
+            draft_text = (
+                f"谢谢{customer}的认可！「{target.get('sku', '这道轻食碗')}」我们每天早班都会按开盒效期新鲜备料，"
+                "能成为您杨浦午休的安心选择特别开心。后续欢迎常来，也随时把您喜欢的口味告诉我们。"
+            )
+
+    return {
+        "review_id": review_id,
+        "draft_text": draft_text,
+        "grounded_basis": basis,
+        "mode_used": mode_used,
+    }
+
+
 def run_5_node_pipeline(
     db: StoreDatabase,
     user_message: str,

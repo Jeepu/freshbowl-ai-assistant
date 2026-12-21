@@ -212,6 +212,46 @@ def _build_market_benchmark(mode: str) -> Dict[str, Any]:
     }
 
 
+def _enrich_review_order_details(item: Dict[str, Any], idx: int) -> None:
+    """Attach realistic customer profile and order details to each review item if missing."""
+    if item.get("order_id") and item.get("customer_name"):
+        return
+    names = ["林女士", "陈先生", "周小姐", "吴先生", "许女士", "沈先生", "顾小姐", "陆先生", "韩女士", "方先生", "郑小姐", "唐先生"]
+    sku = str(item.get("sku") or "招牌牛油果鸡胸轻食碗")
+    channel = str(item.get("channel") or "抖音随心团")
+    is_pass = "周卡" in sku or "周卡" in str(item.get("text", ""))
+    is_neg = int(item.get("rating", 5)) <= 3
+    date_part = str(item.get("date") or "11-29 12:00").split(" ")[0].replace("-", "")
+
+    item.setdefault("customer_name", names[idx % len(names)])
+    item.setdefault(
+        "customer_tier",
+        "周卡老客 · 累计下单 9 次" if is_pass else ("午市常客 · 累计下单 6 次" if idx % 2 == 0 else "复购熟客 · 累计下单 3 次"),
+    )
+    item.setdefault("order_id", f"ORD-2026{date_part}-{840 + idx * 17:04d}")
+    if "三文鱼" in sku:
+        items_list = [f"{sku} ×1", "无糖冷萃乌龙 ×1"]
+        amount = 58.0
+    elif "周卡" in sku:
+        items_list = ["轻盈低脂双拼周卡（第3次核销）", "招牌牛油果鸡胸轻食碗 ×1", "低脂油醋汁（标准）"]
+        amount = 29.8
+    elif "鸭胸" in sku:
+        items_list = [f"{sku} ×1", "羽衣甘蓝鲜橙果昔 ×1"]
+        amount = 54.0
+    elif "嫩牛" in sku:
+        items_list = [f"{sku} ×1", "温泉水波蛋（加料） ×1"]
+        amount = 47.0
+    else:
+        items_list = [f"{sku} ×1", "羽衣甘蓝鲜橙果昔 ×1" if idx % 2 == 0 else "低脂油醋汁（分装） ×1"]
+        amount = 57.0 if idx % 2 == 0 else 39.0
+    item.setdefault("order_items", items_list)
+    item.setdefault("order_amount", amount)
+    item.setdefault("fulfill_mode", "到店堂食核销" if "堂食" in channel else ("外卖配送 · 31 分钟送达" if is_neg else "外卖配送 · 24 分钟送达"))
+    item.setdefault("merchant_reply", None)
+    item.setdefault("replied_at", "")
+    item.setdefault("reply_source", "")
+
+
 def _recompute_active_channels(data: Dict[str, Any]) -> None:
     """Recompute funnel and review aggregates from active platform sources (Douyin default + enabled imports)."""
     sources = data.get("channel_sources")
@@ -290,6 +330,8 @@ def _recompute_active_channels(data: Dict[str, Any]) -> None:
 
     reviews = data["reviews"]
     all_items = reviews.get("all_items") or reviews.get("items") or []
+    for idx, raw_item in enumerate(all_items):
+        _enrich_review_order_details(raw_item, idx)
     filtered_items = [deepcopy(item) for item in all_items if item.get("platform", "douyin") in active_keys]
     reviews["items"] = filtered_items
     neg_items = [item for item in filtered_items if int(item.get("rating", 5)) <= 3]
@@ -1468,6 +1510,32 @@ class StoreDatabase:
             if h["id"] == hist_id:
                 h["folder"] = target
                 break
+        return self.get_snapshot()
+
+    def save_review_reply(self, review_id: str, reply_text: str, reply_source: str = "人工回复") -> Dict[str, Any]:
+        """Persist a merchant's confirmed reply onto the target review across all_items and active items."""
+        clean = str(reply_text or "").strip()
+        if not clean:
+            raise ValueError("回复内容不能为空")
+        ts = datetime.now().strftime("%m-%d %H:%M")
+        rev_data = self.data.get("reviews", {})
+        matched_customer = review_id
+        for bucket in ("all_items", "items"):
+            for item in rev_data.get(bucket) or []:
+                if item.get("id") == review_id:
+                    item["merchant_reply"] = clean
+                    item["replied_at"] = ts
+                    item["reply_source"] = str(reply_source or "人工回复")
+                    matched_customer = item.get("customer_name") or review_id
+        self.executed_actions.append(
+            {
+                "id": f"REPLY-{review_id}-{int(datetime.now().timestamp()) % 10000}",
+                "action_type": "merchant_review_reply",
+                "title": f"回复顾客评价：{matched_customer}（{reply_source}）",
+                "executed_at": datetime.now().strftime("%H:%M:%S"),
+            }
+        )
+        self.data_version += 1
         return self.get_snapshot()
 
     def export_state_dict(self) -> Dict[str, Any]:
